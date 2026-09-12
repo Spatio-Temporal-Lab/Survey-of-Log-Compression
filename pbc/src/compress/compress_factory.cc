@@ -19,7 +19,6 @@
 #include "common/utils.h"
 #include "compress/pbc_fse_compress.h"
 #include "compress/pbc_fsst_compress.h"
-#include "compress/pbc_lz4_compress.h"
 #include "compress/pbc_only_compress.h"
 #include "compress/pbc_zstd_compress.h"
 
@@ -34,8 +33,7 @@ PBC_Compress* CompressFactory::CreatePBCCompress(CompressMethod compress_method)
             return new PBC_FSST_Compress();
         case CompressMethod::PBC_ZSTD:
             return new PBC_ZSTD_Compress();
-        case CompressMethod::PBC_LZ4:
-            return new PBC_LZ4_Compress();
+        // PBC_LZ4 backend disabled for this server build.
         default:
             PBC_LOG(ERROR) << "unknow compress method" << std::endl;
             return nullptr;

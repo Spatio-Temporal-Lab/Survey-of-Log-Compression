@@ -18,9 +18,15 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <algorithm>
 #include <chrono>  // NOLINT
+#include <cstdint>
+#include <cstring>
 #include <ctime>
 #include <iostream>
+#include <limits>
+#include <string>
+#include <vector>
 
 #include "base/memcpy.h"
 #include "common/utils.h"
@@ -31,10 +37,13 @@ using PBC::ERROR;
 using PBC::INFO;
 
 constexpr int MAX_PATTERN_SIZE = (1024 * 1024 * 8);
-constexpr int DEFAULT_MAX_DECOMPRESS_SIZE = (1024 * 1024);
+constexpr int DEFAULT_MAX_DECOMPRESS_SIZE = (8 * 1024 * 1024);
 constexpr int DEFAULT_PATTERN_SIZE = 20;
 constexpr int DEFAULT_TRAIN_DATA_SIZE = 500;
 constexpr int DEFAULT_TRAIN_THREAD_NUM = 16;
+constexpr char PBC_FILE_MAGIC[] = "PBCF2";
+constexpr size_t PBC_FILE_COMPRESS_BUFFER_SIZE =
+    static_cast<size_t>(DEFAULT_MAX_DECOMPRESS_SIZE) * 8 + 1024;
 
 enum PBCOperation { NO_OPERATION, TRAIN_PATTERN, TEST_COMPRESS, COMPRESS, DECOMPRESS };
 
@@ -68,6 +77,73 @@ static bool WriteAll(int fd, const char* data, size_t len) {
         written += result;
     }
     return true;
+}
+
+static bool ReadExact(int fd, char* data, size_t len) {
+    size_t consumed = 0;
+    while (consumed < len) {
+        ssize_t result = read(fd, data + consumed, len - consumed);
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+        if (result <= 0) {
+            return false;
+        }
+        consumed += result;
+    }
+    return true;
+}
+
+static bool ReadAll(int fd, std::string& data) {
+    std::vector<char> buffer(1024 * 1024);
+    while (true) {
+        ssize_t result = read(fd, buffer.data(), buffer.size());
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+        if (result < 0) {
+            return false;
+        }
+        if (result == 0) {
+            return true;
+        }
+        data.append(buffer.data(), static_cast<size_t>(result));
+    }
+}
+
+static bool WriteVarint(int fd, uint64_t value) {
+    char encoded[10];
+    size_t size = 0;
+    while (value >= 0x80) {
+        encoded[size++] = static_cast<char>((value & 0x7f) | 0x80);
+        value >>= 7;
+    }
+    encoded[size++] = static_cast<char>(value);
+    return WriteAll(fd, encoded, size);
+}
+
+static bool ReadVarint(int fd, uint64_t& value, bool& clean_eof) {
+    value = 0;
+    clean_eof = false;
+    for (unsigned shift = 0; shift < 64; shift += 7) {
+        unsigned char byte = 0;
+        ssize_t result;
+        do {
+            result = read(fd, &byte, 1);
+        } while (result < 0 && errno == EINTR);
+        if (result == 0) {
+            clean_eof = (shift == 0);
+            return clean_eof;
+        }
+        if (result < 0 || (shift == 63 && (byte & 0xfe) != 0)) {
+            return false;
+        }
+        value |= static_cast<uint64_t>(byte & 0x7f) << shift;
+        if ((byte & 0x80) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Parse command line
@@ -375,7 +451,7 @@ static int PBCCompressFile() {
                   << std::endl;
 
     auto compress_start_time = std::chrono::steady_clock::now();
-    int input_fd = STDIN_FILENO;  // use stdout as default output
+    int input_fd = STDIN_FILENO;
     if (config.inputfile_path) {
         input_fd = open(config.inputfile_path, O_RDONLY);
         PBC_LOG(INFO) << "open file:" << config.inputfile_path << std::endl;
@@ -387,7 +463,7 @@ static int PBCCompressFile() {
         return -1;
     }
 
-    int output_fd = STDOUT_FILENO;  // use stdout as default output
+    int output_fd = STDOUT_FILENO;
     if (config.outputfile_path) {
         output_fd = open(config.outputfile_path, O_WRONLY | O_TRUNC | O_CREAT, 0644);
         PBC_LOG(INFO) << "open or create file:" << config.outputfile_path << std::endl;
@@ -407,98 +483,50 @@ static int PBCCompressFile() {
     }
 
     std::string input;
-    size_t compressed_buffer_len = 10 * 1024;
-    char* compressed_buffer = new char[compressed_buffer_len];
-    int count = 0;
-    size_t read_buffer_len = 10 * 1024;
-    char* read_buffer = new char[read_buffer_len];
-    std::string last_read;
-    ssize_t bytes_read;
-
-    while ((bytes_read = read(input_fd, read_buffer, read_buffer_len)) > 0) {
-        int start_pos = 0;
-        for (int i = 0; i < bytes_read; i++) {
-            if (read_buffer[i] == '\n') {
-                if (i == start_pos && last_read.empty()) {
-                    if (!WriteAll(output_fd, "\n", 1)) {
-                        PBC_LOG(ERROR) << "write failed" << std::endl;
-                        return -1;
-                    }
-                    start_pos = i + 1;
-                    continue;
-                }
-
-                size_t original_len = last_read.length() + (i - start_pos);
-                if (original_len > DEFAULT_MAX_DECOMPRESS_SIZE) {
-                    PBC_LOG(ERROR) << "compress failed: single record(" << original_len
-                                   << " bytes) > max compress size(" << DEFAULT_MAX_DECOMPRESS_SIZE
-                                   << " bytes).";
-                    return -1;
-                }
-                if (compressed_buffer_len < original_len * 2) {
-                    delete[] compressed_buffer;
-                    compressed_buffer_len = (original_len * 2 / 1024 + 1) * 1024;
-                    compressed_buffer = new char[compressed_buffer_len];
-                }
-
-                size_t compressed_size;
-                if (last_read.empty()) {
-                    compressed_size = pbc_compress->CompressUsingPatternWithLength(
-                        read_buffer + start_pos, i - start_pos, compressed_buffer);
-                } else {
-                    last_read.append(read_buffer + start_pos, i - start_pos);
-                    compressed_size = pbc_compress->CompressUsingPatternWithLength(
-                        last_read.c_str(), last_read.length(), compressed_buffer);
-                    last_read.clear();
-                }
-                count++;
-
-                if (!PBC::PBC_isError(compressed_size)) {
-                    if (!WriteAll(output_fd, compressed_buffer, compressed_size) ||
-                        !WriteAll(output_fd, "\n", 1)) {
-                        PBC_LOG(ERROR) << "write failed" << std::endl;
-                        return -1;
-                    }
-                } else {
-                    PBC_LOG(ERROR) << "compress failed" << std::endl;
-                    return -1;
-                }
-                start_pos = i + 1;
-            }
-        }
-        if (start_pos != bytes_read) {
-            last_read.append(read_buffer + start_pos, bytes_read - start_pos);
-        }
-    }
-
-    if (bytes_read == -1) {
+    if (!ReadAll(input_fd, input)) {
         PBC_LOG(ERROR) << "read failed" << std::endl;
         return -1;
     }
+    if (!WriteAll(output_fd, PBC_FILE_MAGIC, sizeof(PBC_FILE_MAGIC) - 1)) {
+        PBC_LOG(ERROR) << "write file header failed" << std::endl;
+        return -1;
+    }
 
-    if (!last_read.empty()) {
-        if (last_read.length() > DEFAULT_MAX_DECOMPRESS_SIZE) {
-            PBC_LOG(ERROR) << "compress failed: single record(" << last_read.length()
+    std::vector<char> compressed_buffer(PBC_FILE_COMPRESS_BUFFER_SIZE);
+    size_t position = 0;
+    int count = 0;
+    while (position < input.size()) {
+        size_t record_end = input.find('\n', position);
+        bool has_newline = record_end != std::string::npos;
+        if (!has_newline) {
+            record_end = input.size();
+        }
+        size_t record_len = record_end - position;
+        if (record_len > DEFAULT_MAX_DECOMPRESS_SIZE) {
+            PBC_LOG(ERROR) << "compress failed: single record(" << record_len
                            << " bytes) > max compress size(" << DEFAULT_MAX_DECOMPRESS_SIZE
                            << " bytes).";
             return -1;
         }
-        if (compressed_buffer_len < last_read.length() * 2) {
-            delete[] compressed_buffer;
-            compressed_buffer_len = last_read.length() * 2;
-            compressed_buffer = new char[compressed_buffer_len];
+
+        size_t compressed_size = 0;
+        if (record_len != 0) {
+            compressed_size = pbc_compress->CompressUsingPattern(
+                input.data() + position, record_len, compressed_buffer.data());
+            if (PBC::PBC_isError(compressed_size)) {
+                PBC_LOG(ERROR) << "compress failed" << std::endl;
+                return -1;
+            }
         }
-        size_t compressed_size = pbc_compress->CompressUsingPatternWithLength(
-            last_read.c_str(), last_read.length(), compressed_buffer);
-        if (PBC::PBC_isError(compressed_size)) {
-            PBC_LOG(ERROR) << "compress failed" << std::endl;
-            return -1;
-        }
-        if (!WriteAll(output_fd, compressed_buffer, compressed_size)) {
+        uint64_t frame_header =
+            (static_cast<uint64_t>(compressed_size) << 1) | (has_newline ? 1u : 0u);
+        if (!WriteVarint(output_fd, frame_header) ||
+            !WriteAll(output_fd, compressed_buffer.data(), compressed_size)) {
             PBC_LOG(ERROR) << "write failed" << std::endl;
             return -1;
         }
         count++;
+        position = record_end + (has_newline ? 1 : 0);
     }
     PBC_LOG(INFO) << "data count = " << count << std::endl;
 
@@ -509,8 +537,6 @@ static int PBCCompressFile() {
         close(output_fd);
     }
     delete[] pattern_buffer;
-    delete[] compressed_buffer;
-    delete[] read_buffer;
     delete pbc_compress;
     auto compress_stop_time = std::chrono::steady_clock::now();
     PBC_LOG(INFO) << "compress file cost time: "
@@ -543,7 +569,7 @@ static int PBCFileDecompressFile() {
     auto decompress_start_time = std::chrono::steady_clock::now();
     PBC_LOG(INFO) << "decompress" << std::endl;
 
-    int input_fd = STDIN_FILENO;  // use stdout as default output
+    int input_fd = STDIN_FILENO;
     if (config.inputfile_path) {
         input_fd = open(config.inputfile_path, O_RDONLY);
         PBC_LOG(INFO) << "open file:" << config.inputfile_path << std::endl;
@@ -555,7 +581,7 @@ static int PBCFileDecompressFile() {
         return -1;
     }
 
-    int output_fd = STDOUT_FILENO;  // use stdout as default output
+    int output_fd = STDOUT_FILENO;
     if (config.outputfile_path) {
         output_fd = open(config.outputfile_path, O_WRONLY | O_TRUNC | O_CREAT, 0644);
         PBC_LOG(INFO) << "open or create file:" << config.outputfile_path << std::endl;
@@ -574,72 +600,45 @@ static int PBCFileDecompressFile() {
         return -1;
     }
 
-    size_t decompressed_buffer_len = DEFAULT_MAX_DECOMPRESS_SIZE;
-    char* decompressed_buffer = new char[decompressed_buffer_len];
-    int count = 0;
-    size_t read_buffer_len = 10 * 1024;
-    char* read_buffer = new char[read_buffer_len];
-    std::string last_read;
-    ssize_t bytes_read;
-
-    while ((bytes_read = read(input_fd, read_buffer, read_buffer_len)) > 0) {
-        int start_pos = 0;
-        for (int i = 0; i < bytes_read; i++) {
-            if (read_buffer[i] == '\n') {
-                if (i == start_pos && last_read.empty()) {
-                    if (!WriteAll(output_fd, "\n", 1)) {
-                        PBC_LOG(ERROR) << "write failed" << std::endl;
-                        return -1;
-                    }
-                    start_pos = i + 1;
-                    continue;
-                }
-
-                size_t decompressed_size;
-                if (last_read.empty()) {
-                    decompressed_size = pbc_compress->DecompressUsingPatternWithLength(
-                        read_buffer + start_pos, i - start_pos, decompressed_buffer);
-                } else {
-                    last_read.append(read_buffer + start_pos, i - start_pos);
-                    decompressed_size = pbc_compress->DecompressUsingPatternWithLength(
-                        last_read.c_str(), last_read.length(), decompressed_buffer);
-                }
-                count++;
-
-                if (!PBC::PBC_isError(decompressed_size)) {
-                    if (!WriteAll(output_fd, decompressed_buffer, decompressed_size) ||
-                        !WriteAll(output_fd, "\n", 1)) {
-                        PBC_LOG(ERROR) << "write failed" << std::endl;
-                        return -1;
-                    }
-                    last_read.clear();
-                } else {
-                    if (last_read.empty()) {
-                        last_read.append(read_buffer + start_pos, i - start_pos);
-                    }
-                    last_read.append("\n", 1);
-                }
-                start_pos = i + 1;
-            }
-        }
-        if (start_pos != bytes_read) {
-            last_read.append(read_buffer + start_pos, bytes_read - start_pos);
-        }
-    }
-
-    if (bytes_read == -1) {
-        PBC_LOG(ERROR) << "read failed" << std::endl;
+    char magic[sizeof(PBC_FILE_MAGIC) - 1];
+    if (!ReadExact(input_fd, magic, sizeof(magic)) ||
+        memcmp(magic, PBC_FILE_MAGIC, sizeof(magic)) != 0) {
+        PBC_LOG(ERROR) << "invalid PBC framed file" << std::endl;
         return -1;
     }
 
-    if (!last_read.empty()) {
-        size_t decompressed_size = pbc_compress->DecompressUsingPatternWithLength(
-            last_read.c_str(), last_read.length(), decompressed_buffer);
-        if (PBC::PBC_isError(decompressed_size)) {
-            PBC_LOG(ERROR) << "decompress failed" << std::endl;
+    std::vector<char> decompressed_buffer(DEFAULT_MAX_DECOMPRESS_SIZE);
+    std::vector<char> compressed_buffer(PBC_FILE_COMPRESS_BUFFER_SIZE);
+    int count = 0;
+    while (true) {
+        uint64_t frame_header = 0;
+        bool clean_eof = false;
+        if (!ReadVarint(input_fd, frame_header, clean_eof)) {
+            PBC_LOG(ERROR) << "invalid frame header" << std::endl;
             return -1;
         }
-        if (!WriteAll(output_fd, decompressed_buffer, decompressed_size)) {
+        if (clean_eof) {
+            break;
+        }
+        bool has_newline = (frame_header & 1u) != 0;
+        uint64_t compressed_size = frame_header >> 1;
+        if (compressed_size > compressed_buffer.size() ||
+            !ReadExact(input_fd, compressed_buffer.data(), compressed_size)) {
+            PBC_LOG(ERROR) << "invalid or truncated compressed frame" << std::endl;
+            return -1;
+        }
+
+        size_t decompressed_size = 0;
+        if (compressed_size != 0) {
+            decompressed_size = pbc_compress->DecompressUsingPattern(
+                compressed_buffer.data(), compressed_size, decompressed_buffer.data());
+            if (PBC::PBC_isError(decompressed_size)) {
+                PBC_LOG(ERROR) << "decompress failed" << std::endl;
+                return -1;
+            }
+        }
+        if (!WriteAll(output_fd, decompressed_buffer.data(), decompressed_size) ||
+            (has_newline && !WriteAll(output_fd, "\n", 1))) {
             PBC_LOG(ERROR) << "write failed" << std::endl;
             return -1;
         }
@@ -653,8 +652,6 @@ static int PBCFileDecompressFile() {
         close(output_fd);
     }
     delete[] pattern_buffer;
-    delete[] decompressed_buffer;
-    delete[] read_buffer;
     delete pbc_compress;
     auto decompress_stop_time = std::chrono::steady_clock::now();
     PBC_LOG(INFO)

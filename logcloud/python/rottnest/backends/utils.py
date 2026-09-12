@@ -42,17 +42,12 @@ def read_metadata_file(file_path: str):
 
     return polars.from_arrow(table), cache_ranges
 
-def read_columns(
-    file_paths: list,
-    row_groups: list,
-    row_nr: list,
-    columns: List[str],
-):
+def read_columns(file_paths: list, row_groups: list, row_nr: list):
 
     def read_parquet_file(file, row_group, row_nr):
         path = file.replace("s3://",'').replace("gs://",'').replace("gcs://",'')
         f = pq.ParquetFile(path, filesystem=get_fs_from_file_path(file))
-        return f.read_row_group(row_group, columns=columns).take(row_nr)
+        return f.read_row_group(row_group, columns=['id']).take(row_nr)
 
     with ThreadPoolExecutor(max_workers=os.cpu_count()) as executor:  # Control the number of parallel threads
         results = list(executor.map(read_parquet_file, file_paths, row_groups, row_nr))
@@ -195,14 +190,7 @@ def return_full_result(result: polars.DataFrame, metadata: polars.DataFrame, col
     if columns != []:
         result = result.join(metadata.select(["__metadata_key__", "file_path", "row_groups"]), on = "__metadata_key__", how = "left")
         grouped = result.group_by(["file_path", "row_groups"]).agg([polars.col('__metadata_key__'), polars.col('__row_group_rownr__')])
-        collected_results = polars.from_arrow(
-            read_columns(
-                grouped["file_path"].to_list(),
-                grouped["row_groups"].to_list(),
-                grouped["__row_group_rownr__"].to_list(),
-                columns,
-            )
-        )
+        collected_results = polars.from_arrow(read_columns(grouped["file_path"].to_list(), grouped["row_groups"].to_list(), grouped["__row_group_rownr__"].to_list()))
         unnested_metadata_key = grouped['__metadata_key__'].explode()
         unnested_row_group_rownr = grouped['__row_group_rownr__'].explode()
         collected_results = collected_results.with_columns([unnested_metadata_key, unnested_row_group_rownr])

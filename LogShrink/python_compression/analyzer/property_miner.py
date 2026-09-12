@@ -19,17 +19,17 @@ from utils.util_code import *
 
 MAX_LENGTH = 50
 
-def property_mining(log_seqs=None, 
+def property_mining(log_seqs=None,
                     log_meta=None,
                     eids=None,
                     var_lists=None,
                     param_lists=None,
                     num_col=None,
                     str_col=None,
-                    threshold=0.1, 
-                    sample_rate=0.01, 
+                    threshold=0.1,
+                    sample_rate=0.01,
                     n_candidates=128,
-                    h=50, 
+                    h=50,
                     sampling=False,
                     random_sam=False,
                     parsing=True,
@@ -45,13 +45,13 @@ def property_mining(log_seqs=None,
             print("random sampling")
         else:
             print("sequence based sampling")
-            sampled_seqs_index = clustering_sampling(log_seqs, 
-                                                 threshold=threshold, 
-                                                sample_rate=sample_rate, 
-                                                template_num=log_meta.template_num, 
+            sampled_seqs_index = clustering_sampling(log_seqs,
+                                                 threshold=threshold,
+                                                sample_rate=sample_rate,
+                                                template_num=log_meta.template_num,
                                                 n_candidates=n_candidates)
 
-        
+
         print("Step 4: Commonality and Variability Analyzer... ")
         # t1 = time.time()
         # mined_property = {}
@@ -68,28 +68,30 @@ def property_mining(log_seqs=None,
 
         sampled_eid = log_meta.eids[tot_index]
         sampled_var = log_meta.var_list[tot_index]
-        
+
         param_lists = {}
         for i in range(log_meta.template_num):
             id_idx = np.where(sampled_eid==i)[0]
             param = np.array(sampled_var[id_idx].tolist()).T
             param_lists[i] = param
-            
+
         head_length = log_meta.headers.shape[1]
         headers = log_meta.headers[:,tot_index]
         h_pat, header_arr, num_col, str_col = H_pat_miner(headers, mt=mt)
-        
+        num_col = np.asarray(num_col, dtype=int)
+        str_col = np.asarray(str_col, dtype=int)
+
         v_pat, param_arr, v_num_col, v_str_col = V_pat_miner(param_lists, mt=mt)
 
         header_diff_r = {}
         param_diff_r = {}
         header_dict_r = {}
         param_dict_r = {}
-        
+
         # diff_miner
         header_diff_r = num_col[diff_re_miner(header_arr[num_col])]
         header_dict_r = str_col[dict_re_miner(header_arr[str_col], mt=mt)]
-        
+
         for eid in param_lists.keys():
             if param_arr[eid].shape[0] == 0:
                 param_diff_r[eid] = np.array([])
@@ -99,23 +101,25 @@ def property_mining(log_seqs=None,
                 param_diff_r[eid] = v_num_col[eid][v_ncol]
                 v_scol = dict_re_miner(param_arr[eid][v_str_col[eid]], mt=mt)
                 param_dict_r[eid] = v_str_col[eid][v_scol]
-                
+
         header_diff_r, param_diff_r, h_pat, v_pat = relation_matcher(log_meta, header_diff_r, param_diff_r, header_dict_r, param_dict_r, h_pat, v_pat)
         assert head_length == log_meta.headers.shape[1]
-    else:   
+    else:
         print("Step 4: Commonality and Variability Analyzer w/o Sampling... ")
         h_pat, header_arr, num_col, str_col = H_pat_miner(log_meta.headers, parsing=parsing, mt=mt)
+        num_col = np.asarray(num_col, dtype=int)
+        str_col = np.asarray(str_col, dtype=int)
         v_pat, param_arr, v_num_col, v_str_col = V_pat_miner(log_meta.param_list, parsing=parsing, mt=mt)
 
         header_diff_r = {}
         param_diff_r = {}
         header_dict_r = {}
         param_dict_r = {}
-        
+
         # diff_miner
         header_diff_r = num_col[diff_re_miner(header_arr[num_col])]
         header_dict_r = str_col[dict_re_miner(header_arr[str_col], mt=mt)]
-        
+
         for eid in log_meta.param_list.keys():
             if param_arr[eid].shape[0] == 0:
                 param_diff_r[eid] = np.array([])
@@ -125,23 +129,28 @@ def property_mining(log_seqs=None,
                 param_diff_r[eid] = v_num_col[eid][v_ncol]
                 v_scol = dict_re_miner(param_arr[eid][v_str_col[eid]], mt=mt)
                 param_dict_r[eid] = v_str_col[eid][v_scol]
-            
+
         header_diff_r, param_diff_r, h_pat, v_pat = relation_matcher(log_meta, header_diff_r, param_diff_r, header_dict_r, param_dict_r, h_pat, v_pat)
 
 
     return {
-        'hdiff': header_diff_r, 
-        'pdiff': param_diff_r, 
-        'hdict': header_dict_r, 
-        'pdict': param_dict_r, 
-        'h_pat': h_pat, 
+        'hdiff': header_diff_r,
+        'pdiff': param_diff_r,
+        'hdict': header_dict_r,
+        'pdict': param_dict_r,
+        'h_pat': h_pat,
         'v_pat': v_pat
         }
 
 
 def relation_matcher(log_meta, header_diff_r, param_diff_r, header_dict_r, param_dict_r, h_pat, v_pat):
     # header
-    h_pat, log_meta.headers, header_diff_r, log_meta.header_num = pattern_matcher(log_meta.headers, h_pat, header_diff_r, header_dict_r, log_meta.header_dict)
+    if log_meta.headers.shape[0] == 0:
+        h_pat = {}
+        header_diff_r = np.array([], dtype=int)
+        log_meta.header_num = np.array([], dtype=int)
+    else:
+        h_pat, log_meta.headers, header_diff_r, log_meta.header_num = pattern_matcher(log_meta.headers, h_pat, header_diff_r, header_dict_r, log_meta.header_dict)
 
     # param
     for i, arr in log_meta.param_list.items():
@@ -182,7 +191,7 @@ def pattern_matcher(col_var, pat, diff_r, dict_r, dictionary):
             new_params.append([dict_matcher(dictionary, arr)])
         else:
             new_params.append([arr])
-        
+
     if len(new_params):
         new_params = np.concatenate(new_params)
         # print(new_params)
@@ -210,13 +219,13 @@ def dict_matcher(dictionary, col_var):
 
 
 def H_pat_miner(header_str=None, parsing=True, mt=0.5):
-    
+
     print("H H mining")
     h_pat = {}
     num_col = []
     str_col = []
     h_pat, arr,  num_col, str_col = variable_fine_grained_parser(header_str, parsing=parsing, mt=mt)
-    
+
     return h_pat, arr, num_col, str_col
 
 
@@ -229,7 +238,7 @@ def V_pat_miner(param_list, parsing=True, mt=0.5):
     # new_param
     for eid in param_list:
         v_pat[eid], var[eid], num_col[eid], str_col[eid] = variable_fine_grained_parser(param_list[eid], parsing=parsing, mt=mt)
-                    
+
     return v_pat, var, num_col, str_col
 
 def entropy_cal(seq):
@@ -242,9 +251,9 @@ def entropy_cal(seq):
     pp = np.array(count) / len(seq)
     ent = -np.sum(pp * np.log(pp) * weights)
     return ent
-      
-      
-def diff_re_miner(col_var):      
+
+
+def diff_re_miner(col_var):
     diff_r = []
     for i in range(len(col_var)):
         if diff_re_unit(col_var[i].astype(int)):
@@ -255,7 +264,7 @@ def dict_re_miner(col_var, mt=0.5):
     dict_r = []
     for i in range(len(col_var)):
         if dict_re_unit(col_var[i], mt):
-            dict_r.append(i) 
+            dict_r.append(i)
     return dict_r
 
 def diff_re_unit(seq):
@@ -266,7 +275,7 @@ def diff_re_unit(seq):
 
 def dict_re_unit(seq, threshold=0.5):
     return len(set(seq)) < threshold * len(seq)
-    
+
 def variable_fine_grained_parser(col_var, parsing=True,mt=0.3):
     v_pat = {}
     arr_list = []
@@ -274,7 +283,7 @@ def variable_fine_grained_parser(col_var, parsing=True,mt=0.3):
         return [], col_var, np.array([]),  np.array([])
     # now_col = len(col_var)
     for i, var in enumerate(col_var):
-        
+
         if len(set(var)) > mt * len(var):
             pat = pattern_miner(var)
             # TODO: test!!!!
@@ -291,7 +300,7 @@ def variable_fine_grained_parser(col_var, parsing=True,mt=0.3):
                 arr_list.append(var.reshape(1,-1))
         else:
             arr_list.append(var.reshape(1,-1))
-    try: 
+    try:
         arr = np.concatenate(arr_list, axis=0)
     except:
         import pdb; pdb.set_trace()
@@ -300,27 +309,27 @@ def variable_fine_grained_parser(col_var, parsing=True,mt=0.3):
     str_col = np.where(res==False)[0]
     return v_pat, arr, num_col, str_col
 
-    
+
 def lcs_recursive(seq1, seq2, idx1 = 0, idx2 = 0):
-    
+
     if idx1 == len(seq1) or idx2 == len(seq2):
         return ""
-        
+
     if seq1[idx1] == seq2[idx2]:
         return  seq1[idx1] + lcs_recursive(seq1, seq2, idx1 + 1, idx2 + 1)
-    
+
     else:
         option1 = lcs_recursive(seq1, seq2, idx1 + 1, idx2)
         option2 = lcs_recursive(seq1, seq2, idx1, idx2 + 1)
-        
-        
+
+
         return max(option1, option2, key = len)
-           
+
 def pattern_miner(var):
     delimiters = "-#><_:;,[]\\/.()"
     if len(var) == 0:
         return var
-    
+
     def sfunc(x, sep):
         res = ""
         # pos = []
@@ -330,9 +339,9 @@ def pattern_miner(var):
             #     pos.append(len(buf))
             if v in sep:
                 res += v
-                
+
         return res
-    
+
     func = np.vectorize(sfunc)
     res = func(var, delimiters)
     pat = res[0]
@@ -344,11 +353,11 @@ def pattern_miner(var):
     return pat
 
 def pattern_matcher_unit(pat, var):
-        
+
     def split_arr(var_i, pat_i):
         res = []
         length = -1
-        
+
         for i in var_i:
             cur = []
             all_pos = []
@@ -376,15 +385,15 @@ def pattern_matcher_unit(pat, var):
             if length == -1:
                 length = len(cur)
             res.append(cur)
-            
+
         return np.array(res), all_pos
-        
+
     arr, all_pos = split_arr(var, pat)
-    
+
     if arr is not None:
         arr = arr.T
         return True, arr, all_pos
     else:
         return False, None, None
-    
-    
+
+

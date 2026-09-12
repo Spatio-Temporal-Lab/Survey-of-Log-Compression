@@ -269,6 +269,8 @@ if __name__ == "__main__":
     tempStr = "{} Main finished, total time cost: {} , error num: {}".format(output_path, time2 - time1, gl_errorNum)
     print(tempStr)
     writeLog(str(output_path) + "Log_{}".format(datetime.date.today()), tempStr,'WARNING')
+    if gl_errorNum:
+        raise SystemExit(1)
 
    
 

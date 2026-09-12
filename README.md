@@ -1,25 +1,29 @@
 # Survey of Log Compression
 
-This repository contains the local reproduction code, unified experiment runner, and sampled experiment datasets for the log-compression survey.
+This repository contains the reproduction code, unified experiment runner, and sampled datasets for the log-compression survey.
 
 ## Contents
 
-- `experiment_suite/`: one-command runner generated from `日志压缩合并.xlsx`.
-- Algorithm source/reproduction directories: `clp/`, `cowic/`, `Delog/`, `Denum-G-main/`, `ELISE-2021/`, `log_archive_v0/`, `logcrisp-vendored-code/`, `LogGrep/`, `LogLite/`, `LogReducer/`, `LogShrink/`, `logzip/`, `pbc/`, and `suppmaterial-21-kundi-logblock/`.
+- `experiment_suite/`: production runners for the main, parameter-sensitivity, query, and offline-training-statistics experiments.
+- Algorithm source/reproduction directories use stable names without machine-specific date suffixes: `clp/`, `cowic/`, `Denum-G-main/`, `log_archive_v0/`, `logcrisp-vendored-code/`, `LogGrep/`, `LogLite/`, `LogReducer/`, `LogShrink/`, `logzip/`, `pbc/`, and `suppmaterial-21-kundi-logblock/`.
 - `datasets/`: sampled experiment inputs. Large raw datasets are randomly sampled by whole log-line chunks to stay below GitHub's single-file limit.
 - `datasets_manifest.csv`: generated manifest with source size, uploaded size, sampling method, and SHA-256 of the uploaded file.
 - `tools/create_sampled_datasets.py`: reproducible dataset sampling script.
 
 ## Run Experiments
 
-From Windows PowerShell:
+From the repository root in Windows PowerShell:
 
 ```powershell
-cd D:\DOWNLOAD\论文\Survey-of-Log-Compression
 .\experiment_suite\run_all_experiments.ps1 -DryRun
 .\experiment_suite\run_all_experiments.ps1 -SmokeTest -AllowWarmCache
 .\experiment_suite\run_all_experiments.ps1
 ```
+
+The unified runner accepts `-Experiments "main,sensitivity,query"` to select the
+three paper experiment families. Offline training statistics are collected
+separately with `experiment_suite/run_offline_training.py`; see
+`experiment_suite/OFFLINE_TRAINING.md` for the reproducible protocol.
 
 The runner defaults to a 100MiB effective input cap for large datasets. The uploaded datasets are also sampled for repository portability; see `datasets_manifest.csv` for exact source and sample sizes.
 
@@ -35,4 +39,3 @@ python .\tools\create_sampled_datasets.py `
   --output-root .\datasets `
   --manifest .\datasets_manifest.csv
 ```
-

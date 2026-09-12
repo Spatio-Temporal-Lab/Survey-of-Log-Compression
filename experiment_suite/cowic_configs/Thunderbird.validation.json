@@ -1,0 +1,35 @@
+{
+  "dataset": "Thunderbird",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Thunderbird\\sample.log",
+  "sample_size_bytes": 2101080,
+  "sample_sha256": "c516d3cfd00a3feec0c71b40f862dda21a1b900c10ac10c2b613ddc42f5aa4d4",
+  "hints": [
+    {
+      "column": 2,
+      "type": "Number",
+      "semantic": "epoch event identifier"
+    }
+  ],
+  "decision_note": "Column 2 is a varying numeric epoch event identifier; the day column is low-cardinality.",
+  "records": 13704,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [
+    {
+      "column": 2,
+      "type": "Number",
+      "semantic": "epoch event identifier",
+      "records": 13704,
+      "column_present": 13704,
+      "present_ratio": 1.0,
+      "parse_success": 13704,
+      "success_ratio": 1.0,
+      "distinct_values": 7922,
+      "distinct_ratio": 0.5780793928779918,
+      "failed_examples": [],
+      "accepted": true
+    }
+  ],
+  "accepted": true
+}

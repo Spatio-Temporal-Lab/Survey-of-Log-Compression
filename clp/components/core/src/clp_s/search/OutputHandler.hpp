@@ -54,6 +54,12 @@ public:
      */
     [[nodiscard]] virtual auto finish() -> ErrorCode { return ErrorCode::ErrorCodeSuccess; }
 
+    /**
+     * Whether the handler has accepted all records requested by the caller.
+     * Search loops use this to avoid scanning beyond a Top-K result limit.
+     */
+    [[nodiscard]] virtual auto is_full() const -> bool { return false; }
+
     [[nodiscard]] auto should_output_metadata() const -> bool { return m_should_output_metadata; }
 
     [[nodiscard]] auto should_marshal_records() const -> bool { return m_should_marshal_records; }

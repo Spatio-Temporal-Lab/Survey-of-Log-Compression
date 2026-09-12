@@ -1,0 +1,35 @@
+{
+  "dataset": "HPC",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\HPC\\sample.log",
+  "sample_size_bytes": 2097309,
+  "sample_sha256": "55e9e1e157bd2c5cb1fd0041ca282a7682548a9ba3627fb48caf5e4c61b201af",
+  "hints": [
+    {
+      "column": 1,
+      "type": "Number",
+      "semantic": "event identifier"
+    }
+  ],
+  "decision_note": "Column 1 is a varying numeric event identifier; later numeric-looking columns change semantics.",
+  "records": 27653,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [
+    {
+      "column": 1,
+      "type": "Number",
+      "semantic": "event identifier",
+      "records": 27653,
+      "column_present": 27653,
+      "present_ratio": 1.0,
+      "parse_success": 27653,
+      "success_ratio": 1.0,
+      "distinct_values": 27090,
+      "distinct_ratio": 0.9796405453296206,
+      "failed_examples": [],
+      "accepted": true
+    }
+  ],
+  "accepted": true
+}

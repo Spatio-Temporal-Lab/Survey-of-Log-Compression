@@ -89,7 +89,7 @@ class LogLoader(object):
         regex = ''
         for k in range(len(splitters)):
             if k % 2 == 0:
-                splitter = re.sub(' +', '\s+', splitters[k])
+                splitter = re.sub(r' +', lambda _: r'\s+', splitters[k])
                 regex += splitter
             else:
                 header = splitters[k].strip('<').strip('>')
@@ -108,10 +108,10 @@ def formalize_message(enumerated_lines, regex, headers):
     log_messages = []
     failed_messages = {}
     for line_count, line in enumerated_lines:
-        line = line.strip()
-        if not line:
-            continue
-        line = re.sub(r'[^\x00-\x7F]+', '<NASCII>', line)
+        # Preserve the record payload exactly.  The public implementation used
+        # strip() and replaced non-ASCII text with <NASCII>, which makes the
+        # nominally lossless representation impossible to reconstruct.
+        line = line.rstrip('\r\n')
         try:
             match = regex.search(line)
             message = [match.group(header) for header in headers]

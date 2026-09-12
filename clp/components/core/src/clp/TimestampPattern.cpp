@@ -138,10 +138,18 @@ void TimestampPattern::init() {
     patterns.emplace_back(0, "%Y/%m/%d %H:%M:%S,%3");
     // E.g. [2015-01-31 15:50:45,085]
     patterns.emplace_back(0, "[%Y-%m-%d %H:%M:%S,%3]");
+    // E.g. [Thu Jun 09 06:07:04 2005]
+    patterns.emplace_back(0, "[%a %b %d %H:%M:%S %Y]");
+    // E.g. [Thu Jun  9 06:07:04 2005]
+    patterns.emplace_back(0, "[%a %b %e %H:%M:%S %Y]");
     // E.g. INFO [main] 2015-01-31 15:50:45,085
     patterns.emplace_back(2, "%Y-%m-%d %H:%M:%S,%3");
+    // E.g. nova-api.log.2017-05-14_21:27:04 2017-05-14 19:39:01.445
+    patterns.emplace_back(1, "%Y-%m-%d %H:%M:%S.%3");
     // E.g. <<<2016-11-10 03:02:29:936
     patterns.emplace_back(0, "<<<%Y-%m-%d %H:%M:%S:%3");
+    // E.g. 20171223-22:15:29:606
+    patterns.emplace_back(0, "%Y%m%d-%H:%M:%S:%3");
     // E.g. 01 Jan 2016 15:50:17,085
     patterns.emplace_back(0, "%d %b %Y %H:%M:%S,%3");
 
@@ -161,6 +169,8 @@ void TimestampPattern::init() {
     patterns.emplace_back(1, "%Y-%m-%d  %H:%M:%S");
     // E.g. 15/01/31 15:50:45
     patterns.emplace_back(0, "%y/%m/%d %H:%M:%S");
+    // E.g. 081109 203518
+    patterns.emplace_back(0, "%y%m%d %H%M%S");
     // E.g. 150131  9:50:45
     patterns.emplace_back(0, "%y%m%d %k:%M:%S");
     // E.g. Jan 01, 2016 3:50:17 PM
@@ -182,12 +192,26 @@ void TimestampPattern::init() {
     patterns.emplace_back(4, "%a %b %e %H:%M:%S %Y");
     // E.g. Sun Jan  1 15:50:45 2015
     patterns.emplace_back(0, "%a %b %e %H:%M:%S %Y");
+    // E.g. 2005-06-03-15.42.50.363779 (microsecond suffix is preserved as text)
+    patterns.emplace_back(4, "%Y-%m-%d-%H.%M.%S.%3");
+    // E.g. - 1131523501 ... (Unix epoch seconds)
+    patterns.emplace_back(1, "%#s");
+    // E.g. ... subsys 1145552216 ... (Unix epoch seconds)
+    patterns.emplace_back(5, "%#s");
+    // E.g. {"@timestamp":"2023-03-28T04:00:00.040Z", ...}
+    patterns.emplace_back(0, "{\"@timestamp\":\"%Y-%m-%dT%H:%M:%S.%3Z\"");
+    // E.g. {"tag":"cockroach.unknown","header":1,"timestamp":"1679711330.570420890", ...}
+    patterns.emplace_back(0, "{\"tag\":\"cockroach.unknown\",\"header\":1,\"timestamp\":\"%#s.%3");
 
     // TODO These patterns are imprecise and will prevent searching by timestamp; but for now, it's
     // no worse than not parsing a timestamp E.g. Jan 21 11:56:42
     patterns.emplace_back(0, "%b %d %H:%M:%S");
+    // E.g. Jun  9 06:06:20
+    patterns.emplace_back(0, "%b %e %H:%M:%S");
     // E.g. 01-21 11:56:42.392
     patterns.emplace_back(0, "%m-%d %H:%M:%S.%3");
+    // E.g. [10.30 16:49:06]
+    patterns.emplace_back(0, "[%m.%d %H:%M:%S]");
     // E.g. 916321
     patterns.emplace_back(0, "%#3");
 
@@ -679,6 +703,10 @@ bool TimestampPattern::parse_timestamp(
                     return false;
                 }
                 switch (m_format[format_ix]) {
+                    case 's': {  // Relative timestamp in seconds
+                        second = value;
+                        break;
+                    }
                     case '3': {  // Relative timestamp in milliseconds
                         millisecond = value;
                         break;
@@ -901,6 +929,9 @@ void TimestampPattern::insert_formatted_timestamp(epochtime_t const timestamp, s
             }
             case (ParserState::RelativeTimestampUnit):
                 switch (m_format[format_ix]) {
+                    case 's':  // Relative timestamp in seconds
+                        new_msg += std::to_string(timestamp / 1000);
+                        break;
                     case '3':  // Relative timestamp in milliseconds
                         new_msg += std::to_string(timestamp);
                         break;

@@ -43,6 +43,12 @@ namespace XORC
         file.seekg(0, std::ios::beg);
 
         size_t num_blocks = (file_size - sizeof(size_t)) / sizeof(unsigned long);
+        if (num_blocks == 0)
+        {
+            bitset.clear();
+            file.close();
+            return;
+        }
         std::vector<unsigned long> blocks(num_blocks);
 
         file.read(reinterpret_cast<char *>(blocks.data()), blocks.size() * sizeof(unsigned long));

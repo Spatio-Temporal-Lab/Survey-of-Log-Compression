@@ -1,6 +1,8 @@
 #ifndef CLP_S_COMMANDLINEARGUMENTS_HPP
 #define CLP_S_COMMANDLINEARGUMENTS_HPP
 
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -82,6 +84,8 @@ public:
     uint64_t get_batch_size() const { return m_batch_size; }
 
     uint64_t get_max_num_results() const { return m_max_num_results; }
+
+    uint64_t get_stdout_max_num_results() const { return m_stdout_max_num_results; }
 
     std::string const& get_network_dest_host() const { return m_network_dest_host; }
 
@@ -235,6 +239,7 @@ private:
     std::optional<epochtime_t> m_search_begin_ts;
     std::optional<epochtime_t> m_search_end_ts;
     bool m_ignore_case{false};
+    uint64_t m_stdout_max_num_results{std::numeric_limits<uint64_t>::max()};
     std::vector<std::string> m_projection_columns;
     std::string m_dataset;
 

@@ -41,6 +41,9 @@ import string
 import numpy as np
 
 
+_COMPILED_INDEX_KEY = "$COMPILED_TEMPLATE_INDEX$"
+
+
 class PatternMatch(object):
     def __init__(self, tmp_dir, outdir='./result/', n_workers=1, optimized=False, logformat=None):
         self.outdir = outdir
@@ -83,23 +86,29 @@ class PatternMatch(object):
 
 
     def match_event(self, match_tree, log_list):
-        if self.n_workers == 1:
+        worker_count = min(max(1, int(self.n_workers)), max(1, len(log_list)))
+        if worker_count == 1:
             log_template_dict = tree_match(match_tree, log_list)
         else:
             log_template_dict = {}
-            pool = mp.Pool(processes=self.n_workers)
-            chunk_size = len(log_list) / self.n_workers + 1
-            result_chunks = [pool.apply_async(tree_match, args=(match_tree, log_list[i:i + chunk_size]))\
-                             for i in range(0, len(log_list), chunk_size)]
-            pool.close()
-            pool.join()
-            map(lambda x: log_template_dict.update(x), [result.get() for result in result_chunks])
+            chunk_size = (len(log_list) + worker_count - 1) // worker_count
+            with mp.Pool(processes=worker_count) as pool:
+                result_chunks = [
+                    pool.apply_async(
+                        tree_match,
+                        args=(match_tree, log_list[i:i + chunk_size]),
+                    )
+                    for i in range(0, len(log_list), chunk_size)
+                ]
+                for result in result_chunks:
+                    log_template_dict.update(result.get())
         return log_template_dict
 
     def _build_match_tree(self, templates):
         match_tree = {}
         match_tree["$NO_STAR$"] = {}
-        for event_id, event_template in templates:
+        indexed_templates = {}
+        for template_order, (event_id, event_template) in enumerate(templates):
             # Full match
             if "<*>" not in event_template:
                 match_tree["$NO_STAR$"][event_template] = event_template
@@ -107,6 +116,16 @@ class PatternMatch(object):
             event_template = self._preprocess_template(event_template)
             template_tokens = message_split(event_template)
             if not template_tokens or event_template=="<*>": continue
+            event_template = "".join(template_tokens)
+            indexed_templates.setdefault(
+                event_template,
+                (
+                    len(template_tokens),
+                    template_tokens.count("<*>"),
+                    template_order,
+                    template_tokens,
+                ),
+            )
 
             start_token = template_tokens[0]
             if start_token not in match_tree:
@@ -121,6 +140,42 @@ class PatternMatch(object):
                 move_tree = move_tree[token]
                 tidx += 1
             move_tree["".join(template_tokens)] = (len(template_tokens), template_tokens.count("<*>")) # length, count of <*>
+        token_frequency = Counter()
+        for _, _, _, template_tokens in indexed_templates.values():
+            token_frequency.update(set(template_tokens) - {"<*>"})
+        compiled_index = defaultdict(list)
+        for event_template, (
+            template_length,
+            wildcard_count,
+            template_order,
+            template_tokens,
+        ) in indexed_templates.items():
+            fixed_tokens = set(template_tokens) - {"<*>"}
+            if not fixed_tokens:
+                continue
+            anchor = min(
+                fixed_tokens,
+                key=lambda token: (token_frequency[token], -len(token), token),
+            )
+            pattern = re.compile(
+                r"\A"
+                + "(.*?)".join(
+                    re.escape(fragment)
+                    for fragment in event_template.split("<*>")
+                )
+                + r"\Z",
+                re.DOTALL,
+            )
+            compiled_index[anchor].append(
+                (
+                    event_template,
+                    template_length,
+                    wildcard_count,
+                    template_order,
+                    pattern,
+                )
+            )
+        match_tree[_COMPILED_INDEX_KEY] = dict(compiled_index)
         return match_tree
 
     def _read_templates(self, templates):
@@ -151,7 +206,7 @@ class PatternMatch(object):
 
 
 def message_split(message):
-    splitter_regex = re.compile('(<\*>|[^A-Za-z])')
+    splitter_regex = re.compile(r'(<\*>|[^A-Za-z])')
     tokens = re.split(splitter_regex, message)
     tokens = list(filter(lambda x: x!='', tokens))
     tokens = [token for idx, token in enumerate(tokens) if token != '' and not (token == "<*>" and idx > 0 and tokens[idx-1]=="<*>")]
@@ -160,9 +215,14 @@ def message_split(message):
 
 
 def tree_match(match_tree, log_list):
-    print("Worker {} start matching {} lines.".format(os.getpid(), len(log_list)))
+    print(
+        "Worker {} start matching {} distinct lines.".format(
+            os.getpid(), len(log_list)
+        ),
+        flush=True,
+    )
     log_template_dict = {}
-    for log_content in log_list:
+    for index, log_content in enumerate(log_list, 1):
         # if not "is false" in log_content: continue
         # Full match
         if log_content in match_tree["$NO_STAR$"]:
@@ -170,10 +230,62 @@ def tree_match(match_tree, log_list):
             continue
 
         log_tokens = message_split(log_content)
-        template, parameter_str = match_template(match_tree, log_tokens)
-        log_template_dict[log_content] = (template if template else "NoMatch", parameter_str)
+        if _COMPILED_INDEX_KEY in match_tree:
+            template, parameter_str = match_template_indexed(
+                match_tree[_COMPILED_INDEX_KEY], log_content, log_tokens
+            )
+        else:
+            template, parameter_str = match_template(match_tree, log_tokens)
+        # A template miss must remain reversible.  Store the complete record as
+        # the sole parameter of a generic template instead of discarding it
+        # behind the literal string "NoMatch".
+        log_template_dict[log_content] = (
+            (template, parameter_str) if template else ("<*>", (log_content,))
+        )
+        if index % 10000 == 0:
+            print(
+                "Worker {}, {}/{} distinct lines matched.".format(
+                    os.getpid(), index, len(log_list)
+                ),
+                flush=True,
+            )
+    print(
+        "Worker {} finished matching {} distinct lines.".format(
+            os.getpid(), len(log_list)
+        ),
+        flush=True,
+    )
     # sys.exit()
     return log_template_dict
+
+
+def match_template_indexed(compiled_index, log_content, log_tokens):
+    candidates = {}
+    for token in set(log_tokens):
+        for candidate in compiled_index.get(token, ()):
+            candidates[candidate[0]] = candidate
+
+    best_rank = None
+    best_template = None
+    best_parameters = None
+    for event_template, template_length, wildcard_count, template_order, pattern in candidates.values():
+        match = pattern.match(log_content)
+        if match is None:
+            continue
+        # The recursive matcher visits the shortest earlier wildcard spans
+        # first.  Preserve that stable tie-break after comparing the two
+        # documented template-specificity scores.
+        rank = (
+            -template_length,
+            wildcard_count,
+            tuple(len(parameter) for parameter in match.groups()),
+            template_order,
+        )
+        if best_rank is None or rank < best_rank:
+            best_rank = rank
+            best_template = event_template
+            best_parameters = match.groups()
+    return best_template, best_parameters
 
 def match_template(match_tree, log_tokens):
     result = []
@@ -190,10 +302,13 @@ def find_template(move_tree, log_tokens, result, parameter_list):
                 result.append((key, value, tuple(parameter_list)))
         if "<*>" in move_tree:
             parameter_list.append("")
-            move_tree = move_tree["<*>"]
-            for key, value in move_tree.items():
-                if isinstance(value, tuple):
-                    result.append((key, value, tuple(parameter_list)))
+            try:
+                wildcard_tree = move_tree["<*>"]
+                for key, value in wildcard_tree.items():
+                    if isinstance(value, tuple):
+                        result.append((key, value, tuple(parameter_list)))
+            finally:
+                parameter_list.pop()
         return
     token = log_tokens[0]
 

@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <sys/mman.h>
 #include <errno.h>
+#include <cstdlib>
 #include "LogStore_API.h"
 
 using namespace std;
@@ -113,10 +114,9 @@ int LogStoreApi::LoadGlbMetadata(char* filename, size_t destLen, size_t srcLen, 
 			Coffer* newCoffer = new Coffer(string(meta_buffer));
 			int iname = atoi(newCoffer->filenames.c_str());
 			m_glbMeta[iname] = newCoffer;
-			if(newCoffer->eleLen == -3 && newCoffer ->lines > 0)//var outliers
-			{
-				LoadVarOutliers(iname, newCoffer ->lines, newCoffer ->srcLen);
-			}
+			// Variable outliers are loaded lazily when a query actually reaches
+			// their sub-pattern. Loading every capsule here makes startup scale
+			// with the entire archive and can dominate query time.
 			
 			//for stat
 			if(newCoffer ->lines > 0)
@@ -145,56 +145,52 @@ int LogStoreApi::LoadGlbMetadata(char* filename, size_t destLen, size_t srcLen, 
 //E18_V2.outlier: srcLen:87573 lines: 5253 eleLen:-1
 int LogStoreApi::LoadVarOutliers(int filename, int lines, int srcLen)
 {
-	if(lines == 0)
+	if(lines <= 0)
 	{
 		m_varouts[filename] = NULL;
+		return 0;
 	}
-	else
+	Coffer* coffer = NULL;
+	int ret = DeCompressPatterns(filename, coffer);
+	if(ret <= 0 || coffer == NULL || coffer->data == NULL)
+		return -1;
+
+	VarOutliers* outs = new VarOutliers(lines);
+	char* buf = coffer->data;
+	int parsed = 0;
+	int lineStart = 0;
+	while(lineStart < srcLen)
 	{
-		Coffer* coffer = NULL;
-		int ret = DeCompressPatterns(filename, coffer);
-		if(ret <= 0) return -1;
-		VarOutliers* outs = new VarOutliers(lines);
-		char* buf = coffer->data;
-		int slim =0;
-		int patStartPos = 0;
-		int patEndPos = 0;
-		int index=0;
-		for (int i=0; i< srcLen; i++)
+		int lineEnd = lineStart;
+		while(lineEnd < srcLen && buf[lineEnd] != '\n') lineEnd++;
+		if(lineEnd > lineStart)
 		{
-			if (buf[i] == '\n')//a new line
+			int cursor = lineStart;
+			int entry = 0;
+			bool hasDigits = false;
+			while(cursor < lineEnd && buf[cursor] >= '0' && buf[cursor] <= '9')
 			{
-				patEndPos = i-1;
-				int outLen = patEndPos - patStartPos + 1;
-				outs->Outliers[index] = new char[outLen + 1];
-				memcpy(outs->Outliers[index], buf + patStartPos, outLen);
-				outs->Outliers[index][outLen] = '\0';
-				//SyslogDebug("%s %d %s\n", filename.c_str(), index, outs->Outliers[index]);
-				index = 0;
-				slim = 0;
+				hasDigits = true;
+				entry = entry * 10 + (buf[cursor] - '0');
+				cursor++;
 			}
-			else if(buf[i] == ' ')
+			// `lines` is the number of outlier rows, while `entry` is the
+			// original variable-row index and may legitimately be much larger.
+			if(hasDigits && cursor < lineEnd && buf[cursor] == ' ' && entry >= 0)
 			{
-				slim++;
-				if(slim == 1) patStartPos = i+1;
-			}
-			else
-			{
-				if(slim == 0)
-				{
-					if((buf[i] - '0') >= 0 && (buf[i] - '0') <= 9)
-					{
-						index = index * 10 + (buf[i] - '0');
-					}
-					else
-					{
-						SyslogError("error read outlier file: %d\n", filename);
-					}
-				}
+				cursor++;
+				int valueLen = lineEnd - cursor;
+				char* copy = new char[valueLen + 1];
+				memcpy(copy, buf + cursor, valueLen);
+				copy[valueLen] = '\0';
+				outs->Outliers[entry] = copy;
+				parsed++;
 			}
 		}
-		m_varouts[filename] = outs;
+		lineStart = lineEnd < srcLen ? lineEnd + 1 : srcLen;
 	}
+	m_varouts[filename] = outs;
+	return parsed;
 }
 
 int LogStoreApi::LoadOutliers(IN char *buf, int lineCount)
@@ -207,8 +203,12 @@ int LogStoreApi::LoadOutliers(IN char *buf, int lineCount)
 	{
 		if (*p == '\n')//a new line
 		{
-			m_outliers[index]= new char[offset];
+			// Materialization prints outliers with "%s", so every stored record
+			// must be NUL-terminated.  The upstream allocation used exactly
+			// `offset` bytes and let printf read into subsequent records.
+			m_outliers[index]= new char[offset + 1];
 			memcpy(m_outliers[index], p-offset, offset);
+			m_outliers[index][offset] = '\0';
 			//offset can reach to 18960, can you believe it!
 			//SyslogDebug("offset:%d\n", offset);
 			index ++;
@@ -1008,6 +1008,14 @@ int LogStoreApi::GetVals_Subpat_Pushdown(int varName, const char* regPattern, in
 {
 	//first check outliers
 	int varFullName = varName + VAR_TYPE_OUTLIER;
+	if(m_varouts.find(varFullName) == m_varouts.end())
+	{
+		LISTMETAS::iterator meta = m_glbMeta.find(varFullName);
+		if(meta != m_glbMeta.end() && meta->second->eleLen == -3)
+			LoadVarOutliers(varFullName, meta->second->lines, meta->second->srcLen);
+		else
+			m_varouts[varFullName] = NULL;
+	}
 	BitMap* tempBitmap = NULL;
 	if(m_varouts[varFullName] != NULL)
 	{
@@ -1088,6 +1096,14 @@ int LogStoreApi::GetVals_Subpat_Pushdown_RefMap(int varName, const char* regPatt
 {
 	//first check outliers
 	int varFullName = varName + VAR_TYPE_OUTLIER;
+	if(m_varouts.find(varFullName) == m_varouts.end())
+	{
+		LISTMETAS::iterator meta = m_glbMeta.find(varFullName);
+		if(meta != m_glbMeta.end() && meta->second->eleLen == -3)
+			LoadVarOutliers(varFullName, meta->second->lines, meta->second->srcLen);
+		else
+			m_varouts[varFullName] = NULL;
+	}
 	BitMap* tempBitmap = NULL;
 	if(m_varouts[varFullName] != NULL)
 	{
@@ -1656,7 +1672,9 @@ int LogStoreApi::Materializ_Subpat(SubPattern* subpat, int varname, BitMap* bitm
 						{
 							if(varIndex==0)
 							{
-								memcpy(vars + i * MAX_VALUE_LEN, m_varouts[outfilename]->Outliers[bitmap->GetIndex(i)], strlen(m_varouts[outfilename]->Outliers[bitmap->GetIndex(i)]));
+								map<int,char*>::iterator outlier = m_varouts[outfilename]->Outliers.find(bitmap->GetIndex(i));
+								if(outlier != m_varouts[outfilename]->Outliers.end() && outlier->second != NULL)
+									memcpy(vars + i * MAX_VALUE_LEN, outlier->second, strlen(outlier->second));
 							}
 						}
 						else
@@ -1686,7 +1704,8 @@ int LogStoreApi::Materializ_Subpat(SubPattern* subpat, int varname, BitMap* bitm
 								if(itor != m_varouts[outfilename]->Outliers.end())
 								{
 									printf("find in var outliers: %d %d\n", outfilename, bitmap->GetIndex(i));
-									memcpy(vars + i * MAX_VALUE_LEN, m_varouts[outfilename]->Outliers[bitmap->GetIndex(i)], strlen(m_varouts[outfilename]->Outliers[bitmap->GetIndex(i)]));
+									if(itor->second != NULL)
+										memcpy(vars + i * MAX_VALUE_LEN, itor->second, strlen(itor->second));
 								}
 							}
 						}
@@ -1719,8 +1738,12 @@ int LogStoreApi::Materializ_Subpat(SubPattern* subpat, int varname, BitMap* bitm
 						{
 							if(varIndex==0)
 							{
-								printf("Get from var outliers. %d--%d\n", outfilename, i);
-								memcpy(vars + i * MAX_VALUE_LEN, m_varouts[outfilename]->Outliers[i], strlen(m_varouts[outfilename]->Outliers[i]));
+								map<int,char*>::iterator outlier = m_varouts[outfilename]->Outliers.find(i);
+								if(outlier != m_varouts[outfilename]->Outliers.end() && outlier->second != NULL)
+								{
+									printf("Get from var outliers. %d--%d\n", outfilename, i);
+									memcpy(vars + i * MAX_VALUE_LEN, outlier->second, strlen(outlier->second));
+								}
 							}
 						}
 						else//get from outliers
@@ -1749,7 +1772,8 @@ int LogStoreApi::Materializ_Subpat(SubPattern* subpat, int varname, BitMap* bitm
 								if(itor != m_varouts[outfilename]->Outliers.end())
 								{
 									printf("find in var outliers: %d %d\n", outfilename, i);
-									memcpy(vars + i * MAX_VALUE_LEN, m_varouts[outfilename]->Outliers[i], strlen(m_varouts[outfilename]->Outliers[i]));
+									if(itor->second != NULL)
+										memcpy(vars + i * MAX_VALUE_LEN, itor->second, strlen(itor->second));
 								}
 							}
 						}
@@ -1778,6 +1802,7 @@ int LogStoreApi::Materializ_Subpat(SubPattern* subpat, int varname, BitMap* bitm
 			memcpy(vars + offsetV, constStr.c_str(), constStrLen);
 		}
 	}
+	return entryCnt;
 }
 
 //return:  count of records, -1: not find subpat
@@ -1881,6 +1906,8 @@ int LogStoreApi::Materialization(int pid, BitMap* bitmap, int bitmapSize, int ma
 				output[i] = NULL;
 			}
 		}
+		delete[] output;
+		output = NULL;
 	}
 	return entryCnt;
 }
@@ -1892,6 +1919,7 @@ int LogStoreApi::MaterializOutlier(BitMap* bitmap, int cnt, int refNum)
 	{
 		SyslogOut("%s\n", m_outliers[bitmap->GetIndex(i)]);
 	}
+	return doCnt;
 }
 ///////////////////Connect & Disconnect///////////////
 
@@ -2026,6 +2054,14 @@ int LogStoreApi::GetPatternById(int patId, OUT char** patBody)
 		return len;
 	}
 	return 0;
+}
+
+int LogStoreApi::GetPatternEntryCount(int patId)
+{
+	LISTPATS::iterator itor = m_patterns.find(patId);
+	if(itor == m_patterns.end() && patId > 0 && patId < (1 << 16))
+		itor = m_patterns.find(patId << 16);
+	return itor == m_patterns.end() ? 0 : itor->second->Count;
 }
 
 int LogStoreApi::GetVariablesByPatId(int patId, RegMatch *regResult)
@@ -3184,36 +3220,39 @@ int LogStoreApi::SearchByLogic_norm_RefMap(char *args[MAX_CMD_ARG_COUNT], int ar
 
 int LogStoreApi::SearchByLogic_norm_or(char *args[MAX_CMD_ARG_COUNT], int argCountS, int argCountE, OUT LISTBITMAPS& bitmaps)
 {
-	int temp =argCountS;
+	LISTBITMAPS unionBitmaps;
+	int termStart = argCountS;
 	int orLen = strlen(LOGIC_or);
-	LISTBITMAPS tempbitmaps;
-	bool union_flag = false;
-	for(int i=argCountS; i<= argCountE; i++)
+	for(int i = argCountS; i <= argCountE + 1; i++)
 	{
-		if(strlen(args[i]) == orLen && stricmp(args[i], LOGIC_or) == 0)
+		bool atEnd = i > argCountE;
+		bool isOr = !atEnd && strlen(args[i]) == orLen && stricmp(args[i], LOGIC_or) == 0;
+		if(!atEnd && !isOr) continue;
+
+		int termEnd = atEnd ? argCountE : i - 2;
+		if(termStart <= termEnd)
 		{
-			union_flag = true;
-			SearchByLogic_norm_RefMap(args, temp, i-2, tempbitmaps, bitmaps);
-			temp = i+2;
-			i++;
-		}
-	}
-	SearchByLogic_norm(args, temp, argCountE, bitmaps);
-	if(union_flag)//union
-	{
-		LISTBITMAPS::iterator itor = tempbitmaps.begin();
-		LISTBITMAPS::iterator ifind;
-		for (; itor != tempbitmaps.end();itor++)
-		{
-			ifind = bitmaps.find(itor->first);
-			if(ifind != bitmaps.end() && bitmaps[itor->first]!= NULL)
+			LISTBITMAPS termBitmaps;
+			SearchByLogic_norm(args, termStart, termEnd, termBitmaps);
+			for(LISTBITMAPS::iterator itor = termBitmaps.begin(); itor != termBitmaps.end(); itor++)
 			{
-				bitmaps[itor->first]->Union(itor->second);
+				if(itor->second == NULL) continue;
+				LISTBITMAPS::iterator found = unionBitmaps.find(itor->first);
+				if(found == unionBitmaps.end() || found->second == NULL)
+				{
+					BitMap* copy = new BitMap(itor->second->TotalSize);
+					copy->CloneFrom(itor->second);
+					unionBitmaps[itor->first] = copy;
+				}
+				else
+				{
+					found->second->Union(itor->second);
+				}
 			}
-			else		
-				bitmaps[itor->first] = itor->second;
 		}
+		termStart = i + 2;
 	}
+	bitmaps = unionBitmaps;
 	return 0;
 }
 
@@ -3438,8 +3477,13 @@ int LogStoreApi::SearchByWildcard_Token(char *args[MAX_CMD_ARG_COUNT], int argCo
 		int entryCnt = bitmaps[OUTL_PAT_NAME]->GetSize();
 		RunStatus.SearchOutliersNum = entryCnt;
 		SysCodeRead("%s: entryCnt: %d.\n", FormatVarName(OUTL_PAT_NAME), entryCnt);
-		matnum = entryCnt;
 		num += entryCnt;
+		if(matNum - matnum > 0)
+		{
+			int materialized = entryCnt < (matNum - matnum) ? entryCnt : (matNum - matnum);
+			MaterializOutlier(bitmaps[OUTL_PAT_NAME], entryCnt, materialized);
+			matnum += materialized;
+		}
 	}
 	for (; itor != bitmaps.end();itor++)
 	{
@@ -3457,7 +3501,7 @@ int LogStoreApi::SearchByWildcard_Token(char *args[MAX_CMD_ARG_COUNT], int argCo
 			SysCodeRead("%s: entryCnt: %d.\n", FormatVarName(itor->first), entryCnt);
 			if(matNum - matnum > 0)
 			{
-				//matnum += Materialization(itor->first, itor->second, entryCnt, matNum - matnum);
+				matnum += Materialization(itor->first, itor->second, entryCnt, matNum - matnum);
 			}
 			num += entryCnt;
 		}
@@ -3471,12 +3515,6 @@ int LogStoreApi::SearchByWildcard_Token(char *args[MAX_CMD_ARG_COUNT], int argCo
 	}
 	RunStatus.MaterializFulTime = timem;
 	RunStatus.MaterializAlgTime = materTime;
-	//output outliers
-	if(bitmaps[OUTL_PAT_NAME] != NULL)
-	{
-		//MaterializOutlier(bitmaps[OUTL_PAT_NAME], bitmaps[OUTL_PAT_NAME]->GetSize(), matNum);
-	}
-
 	return matnum;
 }
 

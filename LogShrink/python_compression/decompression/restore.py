@@ -16,11 +16,14 @@ sys.path.append("../")
 
 from utils import util_code
 
-splitregex = re.compile(r'(\s+|:|<\*>|,|=)')
+splitregex = re.compile(r'([ \t]|:|<\*>|,|=)')
 
 
 def load_tempaltes(template_path):
-    Template_file = open(template_path,encoding="ISO-8859-1")
+    # THULR writes template.col from the UTF-8 source log.  Decoding it as
+    # ISO-8859-1 and then encoding the reconstructed record as UTF-8 expanded
+    # every non-ASCII byte sequence (e.g. Android Chinese tags) into mojibake.
+    Template_file = open(template_path, encoding="utf-8", errors="surrogateescape")
     Template_lines = Template_file.readlines()
     Templates = {}
     Index = {}
@@ -28,7 +31,7 @@ def load_tempaltes(template_path):
     now_index = []
     first = True
     for line in Template_lines:
-        if (re.search('\[\d+\]\\n',line) and len(line) < 10):
+        if (re.search(r'\[\d+\]\n', line) and len(line) < 10):
             num = int(line[1:-2])
             if (num == 0):
                 continue
@@ -43,7 +46,10 @@ def load_tempaltes(template_path):
             first = False
         else:
             now_template.append('\n')
-        for n, s in enumerate(splitregex.split(line.strip())):
+        # Remove only the template file's framing newline. strip() deleted
+        # significant leading/trailing whitespace from learned templates.
+        line = line.rstrip('\r\n')
+        for n, s in enumerate(splitregex.split(line)):
             if (s == "<*>"):
                 # store the variable index
                 now_index.append(n)
@@ -96,7 +102,7 @@ def restore_elastic_encoder(path, suffixs):
                 
     
 
-def restore_heads(path, tempalte_path, relations):
+def restore_heads(path, tempalte_path, relations, record_count):
 
     def getValue(dic):
         headValue = {}
@@ -117,6 +123,8 @@ def restore_heads(path, tempalte_path, relations):
             return temp
         
     headLength, isMulti, headRegex, headType, headFormat, headString, headNumber, headDelimer = get_info(os.path.join(template_path, "head.format"))
+    if headLength == 0:
+        return ["" for _ in range(record_count)], [isMulti, headRegex]
     # print(headType)
     
     HeadDict = load_dict(os.path.join(path,"header.dict"))
@@ -182,30 +190,37 @@ def load_log(path, head_msg):
     if (head_msg[0] == 1): #Is multiline
         headregex = re.compile(head_msg[1])
     lines = load_str_array_raw(path)
+    if not lines:
+        return Logs
     
     now_line = ""
     start = True 
     
     for lined in lines:
-        if (head_msg[0] != 1 or headregex.search(lined)):
+        # The failed-record side streams are line-delimited, so remove only
+        # their container LF.  str.strip() also removed original CR bytes,
+        # indentation, and trailing spaces and made otherwise lossless records
+        # fail byte-for-byte verification.
+        content = lined[:-1] if lined.endswith('\n') else lined
+        if (head_msg[0] != 1 or headregex.search(content)):
             if (start):
                 start = False
-                now_line = lined.strip()
+                now_line = content
                 continue
             
             Logs.append(now_line)
-            now_line = lined.strip()
+            now_line = content
         else:
             if (start):
-                Logs.append(lined.strip())
+                Logs.append(content)
                 continue
-            if (lined == "\n"):
+            if (content == ""):
                 Logs.append(now_line)
-                Logs.append(lined.strip())
+                Logs.append(content)
                 start = True
                 continue
             
-            now_line += '\n' + lined.strip()
+            now_line += '\n' + content
         
     Logs.append(now_line)
     return Logs
@@ -245,8 +260,15 @@ if __name__ == "__main__":
     restore_elastic_encoder(path=temp_path, suffixs=['ee'])
     
     
+    Eids = load_int_array(os.path.join(temp_path,"eids.eid"))
+
     # 4. Restore Head
-    Heads, head_msg = restore_heads(path=temp_path, tempalte_path=template_path, relations=relations)
+    Heads, head_msg = restore_heads(
+        path=temp_path,
+        tempalte_path=template_path,
+        relations=relations,
+        record_count=sum(1 for eid in Eids if eid > 0),
+    )
     
     # 5. Restore individual templates variables
     var_list = restore_variables(path=temp_path, relations=relations)
@@ -264,10 +286,15 @@ if __name__ == "__main__":
     head_idx = 0
     template_idx = defaultdict(lambda: 0)
 
-    Eids = load_int_array(os.path.join(temp_path,"eids.eid"))
-    
     eids_len = len(Eids)
-    assert eids_len == len(LoadFailed) + len(MatchFailed) + len(Heads)
+    restored_record_count = len(LoadFailed) + len(MatchFailed) + len(Heads)
+    if eids_len != restored_record_count:
+        raise RuntimeError(
+            "EID count mismatch: "
+            f"eids={eids_len}, heads={len(Heads)}, "
+            f"load_failed={len(LoadFailed)}, match_failed={len(MatchFailed)}, "
+            f"eid_load_failed={Eids.count(-1)}, eid_match_failed={Eids.count(0)}"
+        )
     
     fw = open(output_path, "wb")
     for eid in Eids:

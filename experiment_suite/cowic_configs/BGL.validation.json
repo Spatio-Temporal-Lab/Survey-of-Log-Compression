@@ -1,0 +1,35 @@
+{
+  "dataset": "BGL",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\BGL\\sample.log",
+  "sample_size_bytes": 2097282,
+  "sample_sha256": "470d8ae6c3aaa038f1da03ec2416a7b7f1afaa9f731c388b62b9718df6a3ced9",
+  "hints": [
+    {
+      "column": 2,
+      "type": "Number",
+      "semantic": "epoch event identifier"
+    }
+  ],
+  "decision_note": "Column 2 is a varying numeric epoch event identifier.",
+  "records": 15380,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [
+    {
+      "column": 2,
+      "type": "Number",
+      "semantic": "epoch event identifier",
+      "records": 15380,
+      "column_present": 15380,
+      "present_ratio": 1.0,
+      "parse_success": 15380,
+      "success_ratio": 1.0,
+      "distinct_values": 12109,
+      "distinct_ratio": 0.7873211963589076,
+      "failed_examples": [],
+      "accepted": true
+    }
+  ],
+  "accepted": true
+}

@@ -198,10 +198,11 @@ void decompress(const string& inputFilename, const string& modelFilename, const 
         byteNum = atoi(line.c_str());
         string binaryStr = cutParseDatafile(offset, byteNum, datafile);
         string plainStr = compressor.decompress(binaryStr);
-        outfile<<plainStr;
-        
-        if(plainStr.size() == 0)
-            cout<<"LineNum:"<<lineNum<<endl;
+        if(plainStr.empty()){
+            std::cerr << "Failed to decompress record " << lineNum << std::endl;
+            exit(EXIT_FAILURE);
+        }
+        outfile.write(plainStr.data(), plainStr.size());
         lineNum ++;
     }
 

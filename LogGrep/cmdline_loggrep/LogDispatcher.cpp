@@ -1,4 +1,5 @@
 #include <fstream>
+#include <cstdlib>
 #include <cstring> 
 #include <sys/types.h>
 #include <dirent.h>
@@ -177,10 +178,34 @@ int LogDispatcher::SearchByWildcard(char *args[MAX_CMD_ARG_COUNT], int argCount)
 	return 0;
 }
 
+int LogDispatcher::CountPatternEntries(int patId)
+{
+	int total = 0;
+	for(int itor = 0; itor < m_fileCnt; itor++)
+	{
+		if(m_logStores[itor] != NULL)
+			total += m_logStores[itor]->GetPatternEntryCount(patId);
+	}
+	Syslog("PatternId: %d\n", patId);
+	Syslog("SearchTotalEntriesNum: %d\n", total);
+	return total;
+}
+
 int LogDispatcher::SearchByWildcard_Seq(char *args[MAX_CMD_ARG_COUNT], int argCount)
 {
 	int totalMatNum = MAX_MATERIAL_SIZE;
+	const char* configuredLimit = getenv("LOGGREP_MATERIAL_LIMIT");
+	if(configuredLimit != NULL)
+	{
+		char* end = NULL;
+		long parsed = strtol(configuredLimit, &end, 10);
+		if(end != configuredLimit && *end == '\0' && parsed >= 0)
+		{
+			totalMatNum = parsed > MAX_FILE_LEN ? MAX_FILE_LEN : (int)parsed;
+		}
+	}
 	int matnum =0;
+	SyslogOut("__LOGGREP_RESULT_BEGIN__\n");
 	for (int itor = 0; itor < m_fileCnt; itor++)
 	{
 		LogStoreApi* logStore = m_logStores[itor];
@@ -188,6 +213,7 @@ int LogDispatcher::SearchByWildcard_Seq(char *args[MAX_CMD_ARG_COUNT], int argCo
 		totalMatNum -= matnum;
 		//printf("tt: %d %d\n", totalMatNum, matnum);
 	}
+	SyslogOut("__LOGGREP_RESULT_END__\n");
 	return CalRunningTime();
 }
 

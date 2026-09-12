@@ -1,0 +1,14 @@
+{
+  "dataset": "Linux",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Linux\\sample.log",
+  "sample_size_bytes": 2097240,
+  "sample_sha256": "c3b6ac502c07ffe9ff4e33d56218a445ab43190a3b6db83d8d33558143258cd0",
+  "hints": [],
+  "decision_note": "The syslog timestamp is split and lacks a timezone; its day field is low-cardinality.",
+  "records": 23493,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

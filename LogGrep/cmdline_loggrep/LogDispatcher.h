@@ -34,6 +34,7 @@ public:
 	void DisConnect();
 
 	int SearchByWildcard(char *args[MAX_CMD_ARG_COUNT], int argCount);
+	int CountPatternEntries(int patId);
 	int SearchByWildcard_Seq(char *args[MAX_CMD_ARG_COUNT], int argCount);
 	int SearchByWildcard_Thread(char *args[MAX_CMD_ARG_COUNT], int argCount);
 	static void * SearchByWildcard_pthread(void *ptr);

@@ -19,6 +19,7 @@ public:
 public:
     int DoCmdAnalysis();
     int DoCmdAnalysis(char* path, char *m_lineRead);
+    int DoPatternIdAnalysis(char* path, int patternId);
 
 private:
     bool ICanWork(void);

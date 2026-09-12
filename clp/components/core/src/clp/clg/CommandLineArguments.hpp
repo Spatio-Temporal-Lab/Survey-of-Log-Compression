@@ -1,6 +1,8 @@
 #ifndef CLP_CLG_COMMANDLINEARGUMENTS_HPP
 #define CLP_CLG_COMMANDLINEARGUMENTS_HPP
 
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 
@@ -42,6 +44,8 @@ public:
 
     OutputMethod get_output_method() const { return m_output_method; }
 
+    uint64_t get_max_num_results() const { return m_max_num_results; }
+
     epochtime_t get_search_begin_ts() const { return m_search_begin_ts; }
 
     epochtime_t get_search_end_ts() const { return m_search_end_ts; }
@@ -61,6 +65,7 @@ private:
     std::string m_search_string;
     std::string m_file_path;
     OutputMethod m_output_method;
+    uint64_t m_max_num_results{std::numeric_limits<uint64_t>::max()};
     epochtime_t m_search_begin_ts, m_search_end_ts;
     std::optional<GlobalMetadataDBConfig> m_metadata_db_config;
 };

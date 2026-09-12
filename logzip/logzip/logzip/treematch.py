@@ -151,7 +151,7 @@ class PatternMatch(object):
 
 
 def message_split(message):
-    splitter_regex = re.compile('(<\*>|[^A-Za-z])')
+    splitter_regex = re.compile(r'(<\*>|[^A-Za-z])')
     tokens = re.split(splitter_regex, message)
     tokens = list(filter(lambda x: x!='', tokens))
     tokens = [token for idx, token in enumerate(tokens) if token != '' and not (token == "<*>" and idx > 0 and tokens[idx-1]=="<*>")]
@@ -171,7 +171,12 @@ def tree_match(match_tree, log_list):
 
         log_tokens = message_split(log_content)
         template, parameter_str = match_template(match_tree, log_tokens)
-        log_template_dict[log_content] = (template if template else "NoMatch", parameter_str)
+        # A template miss must remain reversible.  Store the complete record as
+        # the sole parameter of a generic template instead of discarding it
+        # behind the literal string "NoMatch".
+        log_template_dict[log_content] = (
+            (template, parameter_str) if template else ("<*>", (log_content,))
+        )
     # sys.exit()
     return log_template_dict
 

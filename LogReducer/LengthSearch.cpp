@@ -9,6 +9,7 @@ int LengthSearch::addTemplate(int eid, std::string *tokens,int length, int Templ
     cout << "Insert template with length: " << length << " TemplateLength: " << TemplateLength << endl;
     templateNode *tempnode = new templateNode(eid, tokens, length);
     LengthTemplatePool[TemplateLength].push_back(tempnode);
+    return 0;
 }
 
 templateNode * LengthSearch::SearchTemplate(std::string * tokens , int length, int realLength){

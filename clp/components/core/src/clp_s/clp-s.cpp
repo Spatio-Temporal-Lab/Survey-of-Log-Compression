@@ -74,7 +74,8 @@ bool search_archive(
         CommandLineArguments const& command_line_arguments,
         std::shared_ptr<clp_s::ArchiveReader> const& archive_reader,
         std::shared_ptr<ast::Expression> expr,
-        int reducer_socket_fd
+        int reducer_socket_fd,
+        uint64_t& stdout_remaining_results
 );
 
 bool compress(CommandLineArguments const& command_line_arguments) {
@@ -126,7 +127,8 @@ bool search_archive(
         CommandLineArguments const& command_line_arguments,
         std::shared_ptr<clp_s::ArchiveReader> const& archive_reader,
         std::shared_ptr<ast::Expression> expr,
-        int reducer_socket_fd
+        int reducer_socket_fd,
+        uint64_t& stdout_remaining_results
 ) {
     auto const& query = command_line_arguments.get_query();
 
@@ -261,7 +263,9 @@ bool search_archive(
                 );
                 break;
             case CommandLineArguments::OutputHandlerType::Stdout:
-                output_handler = std::make_unique<clp_s::StandardOutputHandler>();
+                output_handler = std::make_unique<clp_s::StandardOutputHandler>(
+                        stdout_remaining_results
+                );
                 break;
             default:
                 SPDLOG_ERROR("Unhandled OutputHandlerType.");
@@ -371,7 +375,15 @@ int main(int argc, char const* argv[]) {
         }
 
         auto archive_reader = std::make_shared<clp_s::ArchiveReader>();
+        uint64_t stdout_remaining_results
+                = command_line_arguments.get_stdout_max_num_results();
         for (auto const& input_path : command_line_arguments.get_input_paths()) {
+            if (CommandLineArguments::OutputHandlerType::Stdout
+                        == command_line_arguments.get_output_handler_type()
+                && 0 == stdout_remaining_results)
+            {
+                break;
+            }
             if (std::string::npos != input_path.path.find(clp::ir::cIrFileExtension)) {
                 auto const result{clp_s::search_kv_ir_stream(
                         input_path,
@@ -431,7 +443,8 @@ int main(int argc, char const* argv[]) {
                         command_line_arguments,
                         archive_reader,
                         expr->copy(),
-                        reducer_socket_fd
+                        reducer_socket_fd,
+                        stdout_remaining_results
                 ))
             {
                 return 1;

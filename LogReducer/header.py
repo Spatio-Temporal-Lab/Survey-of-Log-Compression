@@ -32,7 +32,7 @@ class Header:
         Hpart_len = list(map(lambda x:len(x), Hpart))
         Hcount = max(Hpart_len, key=Hpart_len.count) # 找出出现频率最高的数量 Hcount，被视为所有行的共同模式长度
         # 如果出现频率最高的模式长度（Hcount）占总行数的比例低于一个阈值 self.threshold，则认为这些行的结构差异太大，没有共同模式。此时，程序会返回一个通用格式 "%s"，表示将整行作为单个字符串处理
-        if (pd.value_counts(Hpart_len)[Hcount] < len(Hpart_len) * self.threshold): #Different lenght -> Regular string
+        if (Hpart_len.count(Hcount) < len(Hpart_len) * self.threshold): #Different lenght -> Regular string
             return 1, 0, "%s", [-1], []
         
         for i in range(0, Hcount):
@@ -55,7 +55,7 @@ class Header:
             if not pivot.isdigit(): #String
                 if (len(HDic) == 1): #Only one string
                     return  1, 0, "%s", [-1], []
-                if (pd.value_counts(HDic[t])[pivot] < len(HDic[t]) * self.threshold): #Dynamic string -> Regular string
+                if (HDic[t].count(pivot) < len(HDic[t]) * self.threshold): #Dynamic string -> Regular string
                     return  1, 0, "%s", [-1], []
                 else:
                     Hformat += pivot
@@ -64,7 +64,7 @@ class Header:
             else: #Int
                 n_len = list(map(lambda x:len(x), HDic[t]))
                 len_pivot = max(n_len, key=n_len.count)
-                if (pd.value_counts(n_len)[len_pivot] < len(HDic[t]) * self.threshold): # Variable length
+                if (n_len.count(len_pivot) < len(HDic[t]) * self.threshold): # Variable length
                     num_length.append(-1)
                 else: # Fix length
                     num_length.append(len_pivot) 

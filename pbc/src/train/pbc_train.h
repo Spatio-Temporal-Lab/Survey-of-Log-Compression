@@ -63,6 +63,7 @@ private:
     struct PatternInfo {
         char* pattern_buffer;
         int pattern_len;
+        size_t pattern_capacity;
         // the state of clusters, cluster_id_[i] != i means cluster i had been merged.
         int cluster_id;
         // the number of records in each pattern
@@ -76,11 +77,13 @@ private:
         std::vector<int> one_gram_table;
         std::atomic<int> thresholds;
 
-        PatternInfo() : thresholds(0) {}
+        PatternInfo()
+            : pattern_buffer(nullptr), pattern_len(0), pattern_capacity(0), thresholds(0) {}
 
         PatternInfo(const PatternInfo& pattern_info) {
             this->pattern_buffer = pattern_info.pattern_buffer;
             this->pattern_len = pattern_info.pattern_len;
+            this->pattern_capacity = pattern_info.pattern_capacity;
             this->cluster_id = pattern_info.cluster_id;
             this->record_num = pattern_info.record_num;
             this->char_freq = pattern_info.char_freq;
@@ -166,8 +169,7 @@ private:
     // Create zstd dict using compressed data of train data compressed by pbc_only
     bool CreateZstdDictUsingCompressedData(char* pattern_buffer, int64_t& pattern_len);
 
-    // Create lz4 dict using compressed data of train data compressed by pbc_only
-    bool CreateLz4DictUsingCompressedData(char* pattern_buffer, int64_t& pattern_len);
+    // PBC_LZ4 dictionary generation disabled for this server build.
 
     // Create secondary encoder(fse, fsst, zstd, lz4) data
     bool CreateSecondaryEncoderData(char* pattern_buffer, int64_t& pattern_len);

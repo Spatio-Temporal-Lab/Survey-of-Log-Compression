@@ -40,6 +40,7 @@ public:
 	//Classify commands by the keyword
 	void DoInvokeCmd(char *args[MAX_CMD_ARG_COUNT], int argCount);
 	void DoInvokeCmd_ForTest(char* path, char *args[MAX_CMD_ARG_COUNT], int argCount);
+	void DoInvokePatternId_ForTest(char* path, int patternId);
 	bool IsThulrConnect();
 
 private:

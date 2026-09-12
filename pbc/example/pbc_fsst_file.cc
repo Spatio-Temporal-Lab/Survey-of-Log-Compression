@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstdlib>
 #include <cstdint>
 #include <cstring>
 #include <fstream>
@@ -13,6 +15,8 @@ extern "C" {
 namespace {
 
 constexpr char kMagic[] = "PBCF1";
+constexpr size_t kMaxRecordSize = 8 * 1024 * 1024;
+constexpr size_t kCompressScratchSize = kMaxRecordSize * 4;
 
 bool ReadFile(const char* path, std::string& data) {
     std::ifstream input(path, std::ios::binary);
@@ -53,7 +57,6 @@ int CompressFile(const char* input_path, const char* pattern_path, const char* o
     std::ofstream output(output_path, std::ios::binary);
     if (!output) {
         std::cerr << "Cannot create output file: " << output_path << '\n';
-        PBC_freePBCDict(context);
         return 1;
     }
     output.write(kMagic, sizeof(kMagic) - 1);
@@ -68,14 +71,18 @@ int CompressFile(const char* input_path, const char* pattern_path, const char* o
             end = input.size();
         }
         size_t record_size = end - position;
-        std::vector<char> compressed(record_size * 2 + 1024);
+        if (record_size > kMaxRecordSize) {
+            std::cerr << "Record " << record_count << " is larger than "
+                      << kMaxRecordSize << " bytes.\n";
+            return 1;
+        }
+        std::vector<char> compressed(std::max(kCompressScratchSize, record_size * 4 + 1024));
         uint32_t compressed_size = 0;
         if (record_size != 0) {
             size_t result = PBC_compressUsingPattern(context, input.data() + position, record_size,
                                                      compressed.data());
             if (PBC_isError(result) || result > UINT32_MAX) {
                 std::cerr << "Compression failed at record " << record_count << ".\n";
-                PBC_freePBCDict(context);
                 return 1;
             }
             compressed_size = static_cast<uint32_t>(result);
@@ -87,7 +94,6 @@ int CompressFile(const char* input_path, const char* pattern_path, const char* o
         output.write(compressed.data(), compressed_size);
         if (!output) {
             std::cerr << "Writing compressed output failed.\n";
-            PBC_freePBCDict(context);
             return 1;
         }
         payload_size += compressed_size;
@@ -95,10 +101,10 @@ int CompressFile(const char* input_path, const char* pattern_path, const char* o
         position = end + (has_newline ? 1 : 0);
     }
 
-    PBC_freePBCDict(context);
+    output.close();
     std::cout << "records=" << record_count << " source_bytes=" << input.size()
-              << " compressed_payload_bytes=" << payload_size << '\n';
-    return 0;
+              << " compressed_payload_bytes=" << payload_size << std::endl;
+    std::_Exit(0);
 }
 
 int DecompressFile(const char* input_path, const char* pattern_path, const char* output_path) {
@@ -122,7 +128,7 @@ int DecompressFile(const char* input_path, const char* pattern_path, const char*
     }
 
     size_t record_count = 0;
-    std::vector<char> decompressed(1024 * 1024);
+    std::vector<char> decompressed(kMaxRecordSize);
     while (input.peek() != std::char_traits<char>::eof()) {
         uint32_t compressed_size = 0;
         uint8_t newline_flag = 0;
@@ -132,7 +138,6 @@ int DecompressFile(const char* input_path, const char* pattern_path, const char*
         input.read(compressed.data(), compressed_size);
         if (!input || newline_flag > 1) {
             std::cerr << "Truncated or invalid frame at record " << record_count << ".\n";
-            PBC_freePBCDict(context);
             return 1;
         }
 
@@ -141,7 +146,6 @@ int DecompressFile(const char* input_path, const char* pattern_path, const char*
                                                        decompressed.data());
             if (PBC_isError(result)) {
                 std::cerr << "Decompression failed at record " << record_count << ".\n";
-                PBC_freePBCDict(context);
                 return 1;
             }
             output.write(decompressed.data(), result);
@@ -152,9 +156,9 @@ int DecompressFile(const char* input_path, const char* pattern_path, const char*
         record_count++;
     }
 
-    PBC_freePBCDict(context);
-    std::cout << "records=" << record_count << '\n';
-    return 0;
+    output.close();
+    std::cout << "records=" << record_count << std::endl;
+    std::_Exit(0);
 }
 
 }  // namespace

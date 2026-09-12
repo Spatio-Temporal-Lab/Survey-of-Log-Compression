@@ -92,17 +92,14 @@ string cutNByte(string& str, int byteLen){
     return ret;
 }
 
-const int MAX_LINE_LEN = 4096;
-
 string cutParseDatafile(int& offset, int byteNum, ifstream& datafile){
-    char * buffer = new char[MAX_LINE_LEN];
-
     datafile.seekg(offset);
-    datafile.read(buffer, byteNum);
+    string binaryStr(byteNum, '\0');
+    if(byteNum > 0)
+        datafile.read(&binaryStr[0], byteNum);
+    if(datafile.gcount() != byteNum)
+        throw std::runtime_error("Compressed data is shorter than its index entry.");
     offset += byteNum;
-    string binaryStr(buffer, byteNum);
-    delete[] buffer;
-
     return binaryStr;
 }
 

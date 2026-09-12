@@ -1,0 +1,14 @@
+{
+  "dataset": "Spark",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Spark\\sample.log",
+  "sample_size_bytes": 2112721,
+  "sample_sha256": "e756de1739188898042120f296835d2480003d764ad1b5b2b19cb13b714e3f3b",
+  "hints": [],
+  "decision_note": "Multiline stack-trace records do not expose a stable typed column under Cowic splitting.",
+  "records": 22487,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

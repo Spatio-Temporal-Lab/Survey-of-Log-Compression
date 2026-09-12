@@ -71,6 +71,10 @@ CommandLineArguments::parse_arguments(int argc, char const* argv[]) {
                     ->value_name("CHAR")
                     ->default_value(output_method_input),
             "Use output method specified by CHAR (s - stdout, b - binary)"
+    )(
+            "max-num-results",
+            po::value<uint64_t>(&m_max_num_results)->value_name("NUM"),
+            "Stop after outputting NUM matching records"
     );
 
     // Define match controls
@@ -268,6 +272,9 @@ CommandLineArguments::parse_arguments(int argc, char const* argv[]) {
                 break;
             default:
                 throw invalid_argument("Unknown --output-method specified.");
+        }
+        if (0 == m_max_num_results) {
+            throw invalid_argument("--max-num-results must be greater than zero.");
         }
     } catch (exception& e) {
         SPDLOG_ERROR("{}", e.what());

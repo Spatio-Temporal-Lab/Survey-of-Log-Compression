@@ -126,17 +126,14 @@ int main(int argc, const char *argv[])
 
         std::vector<std::string> split_all_data;
 
-        std::istringstream stream(all_data);
-        std::string token;
-
         int line_count = 0;
-        while (std::getline(stream, token, '\n'))
+        size_t record_start = 0;
+        while (record_start < all_data.size())
         {
-            if (!token.empty() && token.back() == '\r')
-            {
-                token.pop_back();
-            }
-            split_all_data.push_back(token);
+            const size_t newline = all_data.find('\n', record_start);
+            const size_t record_end = newline == std::string::npos ? all_data.size() : newline + 1;
+            split_all_data.emplace_back(all_data.substr(record_start, record_end - record_start));
+            record_start = record_end;
             ++line_count;
         }
 
@@ -157,8 +154,8 @@ int main(int argc, const char *argv[])
                   << line_count
                   << std::endl;
 
-        int64_t raw_size1 = (all_data.size() - 1 * line_count) * 8;
-        int64_t compressed_size1 = len_output_data - line_count * STREAM_ENCODER_COUNT;
+        int64_t raw_size1 = all_data.size() * 8;
+        int64_t compressed_size1 = len_output_data;
         std::cout << "compression rate:"
                   << static_cast<double>(compressed_size1) / static_cast<double>(raw_size1)
                   << std::endl;
@@ -190,7 +187,7 @@ int main(int argc, const char *argv[])
 
         std::vector<boost::dynamic_bitset<>> split_compressed_bitset;
         std::vector<bool> isRLE;
-        std::vector<int> original_length_or_window_id;
+        std::vector<size_t> original_length_or_window_id;
         size_t len_compressed_bitset = compressed_bitset.size();
         size_t i = 0;
         while (i < len_compressed_bitset)
@@ -200,12 +197,12 @@ int main(int argc, const char *argv[])
                 isRLE.push_back(false);
                 i++;
 
-                int tem_original_length = 0;
+                size_t tem_original_length = 0;
                 for (size_t j = 0; j < ORIGINAL_LENGTH_COUNT; ++j, ++i)
                 {
                     if (compressed_bitset[i])
                     {
-                        tem_original_length |= (1 << j);
+                        tem_original_length |= (size_t(1) << j);
                     }
                 }
                 original_length_or_window_id.push_back(tem_original_length);
@@ -223,22 +220,22 @@ int main(int argc, const char *argv[])
             {
                 isRLE.push_back(true);
                 i++;
-                int tem_window_id = 0;
+                size_t tem_window_id = 0;
                 for (size_t j = 0; j < EACH_WINDOW_SIZE_COUNT; ++j, ++i)
                 {
                     if (compressed_bitset[i])
                     {
-                        tem_window_id |= (1 << j);
+                        tem_window_id |= (size_t(1) << j);
                     }
                 }
                 original_length_or_window_id.push_back(tem_window_id);
 
-                int len_single_data = 0;
+                size_t len_single_data = 0;
                 for (size_t j = 0; j < STREAM_ENCODER_COUNT; ++j, ++i)
                 {
                     if (compressed_bitset[i])
                     {
-                        len_single_data |= (1 << j);
+                        len_single_data |= (size_t(1) << j);
                     }
                 }
 
@@ -254,7 +251,6 @@ int main(int argc, const char *argv[])
         }
 
         std::string all_data;
-        all_data.reserve(static_cast<size_t>(1024) * 1024 * 1024 * 33);
 
         XORC::Stream_Compress *sc = new XORC::Stream_Compress();
 
@@ -271,7 +267,7 @@ int main(int argc, const char *argv[])
 
         XORC::write_string_to_file(all_data, config.decom_output_path);
 
-        int64_t raw_size = static_cast<int64_t>(file_size(config.decom_output_path)) - 2 * split_compressed_bitset.size();
+        int64_t raw_size = static_cast<int64_t>(file_size(config.decom_output_path));
         std::cout << "decompression speed: "
                   << (double)raw_size / (double)1024 / (double)1024 /
                          (static_cast<double>(end_time - start_time) / CLOCKS_PER_SEC)

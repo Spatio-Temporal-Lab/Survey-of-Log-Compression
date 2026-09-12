@@ -112,9 +112,10 @@ class Ziplog():
         for filename, paras in self.file_para_dict.items():
             para_set = set(paras)
             for upara in para_set:
-                index += 1
-                index_64 = baseN(index, 64)
-                para_index_dict[upara] = index_64
+                if upara not in para_index_dict:
+                    index += 1
+                    index_64 = baseN(index, 64)
+                    para_index_dict[upara] = index_64
             paras_mapped = [para_index_dict[para] for para in paras]
             self.file_para_dict[filename] = paras_mapped
         self.index_para_dict = {v:k for k,v in para_index_dict.items()}
@@ -235,7 +236,15 @@ class Ziplog():
     def match_logs(self, log_dataframe, templates_filepath):
         with open(templates_filepath) as fr:
             templates = [item.strip() for item in fr.readlines()]
-        matcher = treematch.PatternMatch(tmp_dir=self.tmp_dir, outdir=self.outdir, logformat=self.logformat)
+        # Match each distinct Content value once.  This is semantically
+        # identical for duplicate rows and prevents multi-hour rematching on
+        # large Android traces.
+        matcher = treematch.PatternMatch(
+            tmp_dir=self.tmp_dir,
+            outdir=self.outdir,
+            logformat=self.logformat,
+            optimized=True,
+        )
         structured_log = matcher.match(templates, log_dataframe=log_dataframe)
         return structured_log
         

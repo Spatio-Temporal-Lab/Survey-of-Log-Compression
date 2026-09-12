@@ -19,6 +19,11 @@ class LogLoader(object):
 
     def formalize_message(self, lines):
         def get_content(line):
+            # Lossless mode uses a zero-length structured header. In that
+            # mode the complete record must reach the template tokenizer:
+            # strip() used to delete indentation and trailing whitespace.
+            if self.headLength == 0:
+                return line.rstrip('\r\n')
             count = 0
             in_head = False
             for idx, i in enumerate(line):

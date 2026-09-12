@@ -8,8 +8,8 @@ constexpr int EACH_WINDOW_SIZE_COUNT = 3;  // k
 constexpr double Similarity_Threshold = 1 - 0.85;  //default Sitha θ is 0.85
 
 // the following 2 arameters smaller, the compress ratio better (if too small, it can not decompress)
-constexpr int STREAM_ENCODER_COUNT = 13;
-constexpr int ORIGINAL_LENGTH_COUNT = 15;
+constexpr int STREAM_ENCODER_COUNT = 32;
+constexpr int ORIGINAL_LENGTH_COUNT = 32;
 
 // // for large dataset, have to use the following.
 // constexpr int STREAM_ENCODER_COUNT = 13 + 8;

@@ -26,7 +26,7 @@ using namespace std;
 #define MAX_FILE_NUM		     	16
 #define MAX_FILE_NAMELEN	  	512
 #define MAX_DIR_PATH		      128
-#define MAX_PATTERN_SIZE      300
+#define MAX_PATTERN_SIZE      8192
 #define MAX_PATNAME_SIZE      30
 #define MAX_SUBATTR_CNT       50
 #define MAX_SUBATTR_CLS       50
@@ -37,7 +37,7 @@ using namespace std;
 #define MAX_UNION_LINELEN     100
 #define MAX_UNION_BITMAPS     50
 #define MAX_DICENTY_LEN       10
-#define MAX_MATERIAL_SIZE     100
+#define MAX_MATERIAL_SIZE     1000
 #define MAX_SESSION_SIZE      10  
 
 //multi thread ctrl

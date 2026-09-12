@@ -228,6 +228,12 @@ int CmdManager::DoCmdAnalysis(char* path, char *m_lineRead)
 	return 0;
 }
 
+int CmdManager::DoPatternIdAnalysis(char* path, int patternId)
+{
+	m_invoker->DoInvokePatternId_ForTest(path, patternId);
+	return 0;
+}
+
 int CmdManager::DoCmdAnalysis()
 {
 	if (!ICanWork()) return -1;

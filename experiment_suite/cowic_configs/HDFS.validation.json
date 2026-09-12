@@ -1,0 +1,35 @@
+{
+  "dataset": "HDFS",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\HDFS\\sample.log",
+  "sample_size_bytes": 2099519,
+  "sample_sha256": "a1335c20bd79b31357fc565ef847eb1f51a74c3bffe5a62d2775384fcea8e6c4",
+  "hints": [
+    {
+      "column": 3,
+      "type": "Number",
+      "semantic": "process identifier"
+    }
+  ],
+  "decision_note": "Column 3 is a varying numeric process identifier; leading-zero date/time columns are excluded.",
+  "records": 15285,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [
+    {
+      "column": 3,
+      "type": "Number",
+      "semantic": "process identifier",
+      "records": 15285,
+      "column_present": 15285,
+      "present_ratio": 1.0,
+      "parse_success": 15285,
+      "success_ratio": 1.0,
+      "distinct_values": 4265,
+      "distinct_ratio": 0.27903173045469415,
+      "failed_examples": [],
+      "accepted": true
+    }
+  ],
+  "accepted": true
+}

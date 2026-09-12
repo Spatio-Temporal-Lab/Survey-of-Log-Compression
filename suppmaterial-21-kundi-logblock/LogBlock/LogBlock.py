@@ -254,6 +254,7 @@ class LogBlock:
         self.headers = headers
         self.df_log = self.log_to_dataframe(os.path.join(self.path, self.logName), regex,
                                             headers, self.log_format)
+        self.df_log = self.df_log.fillna('').astype(str)
 
     def preprocess(self, line):
         for currentRex in self.rex:

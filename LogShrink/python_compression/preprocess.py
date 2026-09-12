@@ -33,8 +33,9 @@ def lr_log_parsing(
     input_dir += '/'
     outdir += '/'
     print(outdir)
-    # 修改：将 -D 改为 Z，没啥用
-    parsing_cmd = "./parser/THULR -I " + input_dir + " -X " + filename + " -O " + outdir + " -T " + template_path + " -E " + " Z " + " -F " + os.path.join(template_path, "head.format")
+    # The Python preprocessing stage reads THULR columns as text. Binary
+    # ZigZag output here corrupts headers before LogShrink's own encoder runs.
+    parsing_cmd = "./parser/THULR -I " + input_dir + " -X " + filename + " -O " + outdir + " -T " + template_path + " -E " + " O " + " -F " + os.path.join(template_path, "head.format")
     print(parsing_cmd)
 
     #
@@ -84,13 +85,13 @@ def read_parsing_result(input_dir="",
         header_list.append(header)
         del header
             
-    if len(header_list) == 0:
-        raise RuntimeError(
-            "No *.head files were produced by THULR. "
-            "Please check parser errors in step 2.1."
-        )
-    header_df = pd.concat(header_list, axis=1)
     eids_df, df_var = read_var(os.path.join(input_dir, "var.var"))
+    if len(header_list) == 0:
+        # Lossless zero-header mode deliberately produces no *.head columns.
+        # Keep one row per record and zero header columns.
+        header_df = pd.DataFrame(index=range(len(eids_df)))
+    else:
+        header_df = pd.concat(header_list, axis=1)
     log_meta = LogMeta(headers=header_df.values, eids=eids_df.values, var_list=df_var.values)
 
     del eids_df, df_var, header_df

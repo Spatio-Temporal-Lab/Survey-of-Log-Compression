@@ -1,0 +1,14 @@
+{
+  "dataset": "OpenSSH",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\OpenSSH\\sample.log",
+  "sample_size_bytes": 2099848,
+  "sample_sha256": "d8552edc467bd83c6da0f2b397c2a2da80ba1ab8339ddc2f1052567628297fa3",
+  "hints": [],
+  "decision_note": "The syslog timestamp is split and lacks a timezone; its day field is low-cardinality.",
+  "records": 19029,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

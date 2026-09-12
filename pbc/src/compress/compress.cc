@@ -22,7 +22,7 @@
 namespace PBC {
 
 const size_t PBC_Compress::DEFAULT_SYMBOL_SIZE = 256;
-const size_t PBC_Compress::DEFAULT_BUFFER_SIZE = (1024 * 1024);
+const size_t PBC_Compress::DEFAULT_BUFFER_SIZE = (64 * 1024 * 1024);
 
 PBC_Compress::PBC_Compress(size_t symbol_size, size_t buffer_size) {
     symbol_size_ = symbol_size;

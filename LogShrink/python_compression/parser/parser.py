@@ -43,7 +43,10 @@ class LogParser:
 
         self.type = Type
         
-        self.splitregex = re.compile(r'(\s+|:|<\*>|,|=|_)')
+        # THULR's C++ tokenizer emits every delimiter byte separately. Using
+        # \s+ here merged repeated spaces into one template token and made
+        # lossless zero-header templates impossible to match.
+        self.splitregex = re.compile(r'([ \t]|:|<\*>|,|=|_)')
         self.threshold = correlation_threshold
         self.level = level
         self.template_dict = dict()
@@ -148,7 +151,10 @@ class LogParser:
 
         for idx, line in log_dataframe.iterrows():
             #print("Now process: {}".format(line))
-            logmessageL = self.splitregex.split(line['Content'].strip())
+            logmessageL = [
+                token for token in self.splitregex.split(line['Content'])
+                if token != ""
+            ]
             logmessageL = preprocess(logmessageL)
             logmessageL = list(filter(lambda x: x != '',logmessageL))#remove the empty items
             matchCluster = self.treeSearch(rootNode, logmessageL)
@@ -317,7 +323,10 @@ class LogParser:
                 i += 1
             return ParameterList
         
-        logmessageL = self.splitregex.split(line.strip())
+        logmessageL = [
+            token for token in self.splitregex.split(line)
+            if token != ""
+        ]
         logmessageL = list(filter(lambda x: x != '',logmessageL))#remove the empty items
         #print("LogmessageL: {}, \ntempalte: {}\n".format(logmessageL, self.template_dict[eid]))
         #print("LogmessageL Length: {}, \ntempalte Length: {}\n".format(len(logmessageL), len(self.template_dict[eid])))

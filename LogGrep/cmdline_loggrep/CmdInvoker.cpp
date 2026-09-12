@@ -227,6 +227,12 @@ void CmdInvoker::DoInvokeCmd_ForTest(char* path, char *args[MAX_CMD_ARG_COUNT], 
 	m_logDisp->SearchByWildcard(args, argCount);
 }
 
+void CmdInvoker::DoInvokePatternId_ForTest(char* path, int patternId)
+{
+	m_logDisp->Connect(path);
+	m_logDisp->CountPatternEntries(patternId);
+}
+
 int CmdInvoker::ExeFunc(int num, char *args[MAX_CMD_ARG_COUNT], int argCount)
 {
 	string p[20]={""};

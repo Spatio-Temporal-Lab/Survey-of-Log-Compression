@@ -1,0 +1,14 @@
+{
+  "dataset": "HealthApp",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\HealthApp\\sample.log",
+  "sample_size_bytes": 2098826,
+  "sample_sha256": "ecd8888fae545d7febab1e98b95780954c55d574989558fe9aece4d0e4c89e43",
+  "hints": [],
+  "decision_note": "Pipe-delimited fields remain one column under Cowic's space-based splitter.",
+  "records": 21764,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

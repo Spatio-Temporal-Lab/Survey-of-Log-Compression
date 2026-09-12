@@ -1,0 +1,14 @@
+{
+  "dataset": "Proxifier",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Proxifier\\sample.log",
+  "sample_size_bytes": 2098990,
+  "sample_sha256": "8c0b0a256d8625f2aae1a46d5da5915188ce181a8de31b2dd6345aa6fb878c2d",
+  "hints": [],
+  "decision_note": "The bracketed timestamp lacks the timezone required by Cowic's Timestamp model.",
+  "records": 17758,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

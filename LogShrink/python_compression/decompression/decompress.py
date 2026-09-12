@@ -34,13 +34,13 @@ def load_relations(relation_file):
     pdiff = load_json(relation_file + '.pdiff')
     pdict = load_json(relation_file + '.pdict')
     p_pat = load_json(relation_file + '.v_pat')
-    
+
     hdiff = load_int_array(relation_file + '.hdiff')
     hdict = load_int_array(relation_file + '.hdict')
     h_pat = load_json(relation_file + '.h_pat')
-    
+
     return {'pdiff': pdiff, 'pdict': pdict, 'v_pat': p_pat, 'hdiff': hdiff, 'hdict': hdict, 'h_pat': h_pat}
-    
+
 def load_json(filename):
     with open(filename, 'r') as file:
         return json.load(file)
@@ -51,15 +51,15 @@ def load_dict(filename):
         for i, line in enumerate(file.readlines()):
             dict_res[i] = line.strip()
     return dict_res
-            
-    
+
+
 def load_int_array(filename):
     arr = []
     with open(filename, 'r') as file:
         for line in file:
             arr.append(int(line))
     return arr
-    
+
 def load_str_array(filename):
     arr = []
     with open(filename, 'r') as file:
@@ -69,7 +69,10 @@ def load_str_array(filename):
 
 def load_str_array_raw(filename):
     arr = []
-    with open(filename, 'r') as file:
+    # Preserve CRLF as "\r\n" instead of Python's default universal-newline
+    # conversion.  restore.load_log removes only the container LF, leaving the
+    # source CR to be re-emitted and enabling byte-exact Android restoration.
+    with open(filename, 'r', newline='') as file:
         for line in file:
             arr.append(line)
     return arr
@@ -86,9 +89,9 @@ def recover_diff(arr):
     res[0] = arr[0]
     for i in range(1, len(arr)):
         res[i] = res[i-1] + arr[i]
-    # res = 
+    # res =
     return res
-    
+
 # adapt from log reducer
 def elastic_decoder(filename):
     new_path = ".".join(filename.split(".")[:-1])
@@ -113,8 +116,8 @@ def recover_file(filename, dic):
         arr = recover_diff(arr)
         arr = recover_dict(arr, dic)
     return arr
-    
-    
+
+
 def recover_pat_bak(pat, values):
     new_value = {}
     cur_idx = 0
@@ -157,9 +160,9 @@ def recover_pat(pat, values):
             cur_idx += 1
         new_value[val_idx] = buf
         val_idx += 1
-    
+
     # import pdb; pdb.set_trace()
     return new_value
-                
-            
-    
+
+
+

@@ -1,0 +1,14 @@
+{
+  "dataset": "Android_v1",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Android_v1\\sample.log",
+  "sample_size_bytes": 2116664,
+  "sample_sha256": "8f70457aff7b7baa06e4a70df158ca55fba41638d0f096d63c2bb52166ea3f03",
+  "hints": [],
+  "decision_note": "Numeric PID/TID columns have fewer than 10% distinct values.",
+  "records": 16927,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

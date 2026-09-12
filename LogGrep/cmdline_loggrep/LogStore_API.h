@@ -175,6 +175,7 @@ public:
 
 	int GetPatterns(OUT vector< pair<string, LogPattern> > &patterns);
 	int GetPatternById(IN int patId, OUT char** patBody);
+	int GetPatternEntryCount(IN int patId);
 	int GetVariablesByPatId(int patId, RegMatch *regResult);
 	int GetValuesByPatId_VarId(int patId, int varId, OUT char* vars);
 	int GetValuesByPatId_VarId_Reg(char *args[MAX_CMD_ARG_COUNT], int argCount, OUT char* vars, BitMap* bitmap);

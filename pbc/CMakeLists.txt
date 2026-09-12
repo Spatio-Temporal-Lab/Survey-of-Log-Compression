@@ -97,7 +97,7 @@ endif()
 
 SET(DEPS_LIBRARIES
   libzstd.a
-  liblz4.a
+  # liblz4.a disabled for the server PBC build
   libhs.a
 )
 

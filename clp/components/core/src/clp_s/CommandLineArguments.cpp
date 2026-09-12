@@ -629,6 +629,10 @@ CommandLineArguments::parse_arguments(int argc, char const** argv) {
                 "Type of authentication required for network requests (s3 | none). Authentication"
                 " with s3 requires the AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment"
                 " variables, and optionally the AWS_SESSION_TOKEN environment variable."
+            )(
+                "stdout-max-num-results",
+                po::value<uint64_t>(&m_stdout_max_num_results)->value_name("MAX"),
+                "Stop stdout output and search after MAX matching records"
             );
             // clang-format on
             search_options.add(match_options);
@@ -825,6 +829,12 @@ CommandLineArguments::parse_arguments(int argc, char const** argv) {
             {
                 throw std::invalid_argument(
                         "Timestamp range is invalid - begin timestamp is after end timestamp."
+                );
+            }
+
+            if (0 == m_stdout_max_num_results) {
+                throw std::invalid_argument(
+                        "stdout-max-num-results must be greater than zero."
                 );
             }
 

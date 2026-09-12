@@ -1,53 +1,160 @@
 {
-  "schema_version": 3,
+  "schema_version": 4,
   "source_workbook": "日志压缩合并.xlsx",
   "wsl_distribution": "Ubuntu",
   "defaults": {
     "stage_timeout_seconds": 21600,
-    "query_repetitions": 5,
+    "query_repetitions": 100,
     "query_warmups": 1,
-    "sensitivity_dataset": "Apache",
-    "scale_dataset": "Windows",
+    "query_top_k": 1000,
     "block_lines": 100000,
     "block_bytes": 67108864,
     "segment_flush_size": 16777216,
     "threads": 4,
     "max_input_bytes": 104857600,
     "sample_chunks": 16,
-    "sample_seed": 20260707
+    "sample_seed": 20260707,
+    "scale_size_tolerance_bytes": 1048576
   },
+  "query_datasets": [
+    "HDFS",
+    "cockroachdb"
+  ],
   "datasets": [
-    {"name": "HDFS", "file": "datasets/HDFS/HDFS_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Hadoop", "glob": "datasets/Hadoop/**/*.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Spark", "glob": "datasets/Spark/**/*.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Zookeeper", "file": "datasets/Zookeeper/Zookeeper_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "OpenStack", "file": "datasets/OpenStack/OpenStack_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "BGL", "file": "datasets/BGL/BGL_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "HPC", "file": "datasets/HPC/HPC_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Thunderbird", "file": "datasets/Thunderbird/Thunderbird_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Windows", "file": "datasets/Windows.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Linux", "file": "datasets/Linux/Linux_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Mac", "file": "datasets/Mac/Mac_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Android_v1", "file": "datasets/Android/Android_full.log", "format": "text", "group": "Text/半结构化", "cli_name": "Android"},
-    {"name": "HealthApp", "file": "datasets/HealthApp/HealthApp_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Apache", "file": "datasets/Apache/Apache_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "OpenSSH", "file": "datasets/OpenSSH/OpenSSH_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "Proxifier", "file": "datasets/Proxifier/Proxifier_full.log", "format": "text", "group": "Text/半结构化"},
-    {"name": "spark-event-logs", "glob": "datasets/spark-event-logs/app-*", "format": "json", "group": "JSON"},
-    {"name": "elasticsearch", "file": "datasets/elasticsearch/elasticsearch.log", "format": "json", "group": "JSON"},
-    {"name": "cockroachdb", "file": "datasets/cockroachdb/cockroach.node1.log", "format": "json", "group": "JSON"},
-    {"name": "oceanbase", "glob": "datasets/oceanbase/*.log*", "format": "text", "group": "Text/半结构化"}
+    {
+      "name": "HDFS",
+      "file": "datasets/HDFS/HDFS_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Hadoop",
+      "glob": "datasets/Hadoop/**/*.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Spark",
+      "glob": "datasets/Spark/**/*.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Zookeeper",
+      "file": "datasets/Zookeeper/Zookeeper_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "OpenStack",
+      "file": "datasets/OpenStack/OpenStack_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "BGL",
+      "file": "datasets/BGL/BGL_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "HPC",
+      "file": "datasets/HPC/HPC_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Thunderbird",
+      "file": "datasets/Thunderbird/Thunderbird_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Windows",
+      "file": "datasets/Windows.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Linux",
+      "file": "datasets/Linux/Linux_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Mac",
+      "file": "datasets/Mac/Mac_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Android_v1",
+      "file": "datasets/Android_v1.log",
+      "format": "text",
+      "group": "Text/半结构化",
+      "cli_name": "Android"
+    },
+    {
+      "name": "HealthApp",
+      "file": "datasets/HealthApp/HealthApp_clean.log",
+      "format": "text",
+      "group": "Text/半结构化",
+      "input_transform": "drop_records_containing_nul"
+    },
+    {
+      "name": "Apache",
+      "file": "datasets/Apache/Apache_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "OpenSSH",
+      "file": "datasets/OpenSSH/OpenSSH_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "Proxifier",
+      "file": "datasets/Proxifier/Proxifier_full.log",
+      "format": "text",
+      "group": "Text/半结构化"
+    },
+    {
+      "name": "spark-event-logs",
+      "glob": "datasets/spark-event-logs/app-*",
+      "format": "json",
+      "group": "JSON",
+      "pbc_record_transform": "split_json_string_newlines_v1"
+    },
+    {
+      "name": "elasticsearch",
+      "file": "datasets/elasticsearch/elasticsearch.log",
+      "format": "json",
+      "group": "JSON",
+      "pbc_record_transform": "split_json_string_newlines_v1"
+    },
+    {
+      "name": "cockroachdb",
+      "file": "datasets/cockroachdb/cockroach.node1.log",
+      "format": "json",
+      "group": "JSON",
+      "pbc_record_transform": "split_json_string_newlines_v1"
+    }
   ],
   "methods": [
     {
       "name": "LogArchive",
       "adapter": "logarchive",
-      "mode": "batch",
+      "mode": "streaming",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/log_archive_v0_run_20260629",
-      "defaults": {"jhistory": 10, "buckets": 16, "strategy": "est"},
+      "runtime_dir": "log_archive_v0",
+      "defaults": {
+        "jhistory": 10,
+        "buckets": 16,
+        "strategy": "est"
+      },
       "parameter_sweeps": [],
-      "note": "Runs the public Archiver text pipeline and records correctness mismatches instead of pre-skipping inputs with embedded NUL bytes."
+      "note": "Classified as streaming for the unified experiment. The runner accumulates whole records up to segment_flush_size, finalizes one independent LogArchive archive per segment, and includes per-segment archive finalization in latency and throughput. Correctness mismatches are recorded instead of pre-skipping inputs with embedded NUL bytes."
     },
     {
       "name": "logzip",
@@ -55,8 +162,19 @@
       "mode": "batch",
       "query_capable": false,
       "python": "python3",
+      "defaults": {
+        "kernel": "gz",
+        "level": 3,
+        "match_workers": 4,
+        "logformat": "<Content>",
+        "parser": "drain",
+        "parser_depth": 4,
+        "parser_st": 0.4,
+        "templates_dir": "experiment_results/logzip_templates",
+        "template_command": ""
+      },
       "parameter_sweeps": [],
-      "note": "Source exists, but the public logzip API requires dataset-specific parsed templates; cases without templates are marked unsupported."
+      "note": "Runs the public LogZip compressor at structural level 3 and uses gzip as the second-stage codec (Python tarfile default compresslevel 9). Templates are loaded or trained once on each complete effective dataset and reused by main and external-partition compression. Template training time/RSS are reported separately and excluded from compression throughput/RSS; template bytes remain included once per condition. Decompression merges split fields, decodes parameter IDs, substitutes parameters into templates, restores record order and line endings, and is verified against the input."
     },
     {
       "name": "LogReducer",
@@ -65,225 +183,492 @@
       "query_capable": false,
       "python": "python3",
       "pythonpath": "venv/lib/python3.12/site-packages",
-      "defaults": {"header_length": 5},
+      "defaults": {
+        "header_length": 5
+      },
       "parameter_sweeps": [],
-      "note": "Runs training.py, LogReducer.py, and LogRestore.py with isolated work directories; compressed size includes templates."
+      "note": "Trains one offline template profile on the complete effective dataset and reuses it in main compression and every external parameter partition; training time/RSS are reported separately and excluded from compression throughput/RSS, while compressed size includes the shared templates once per condition. Compression time follows the FAST'21 paper timing protocol by parsing LogReducer's reported thread accum time (the sum of worker-thread times). Throughput keeps the suite-wide MiB/s unit; convert to decimal MB/s only when comparing absolute values with the paper. External process wall-clock is retained separately as compression_wall_time_s."
     },
     {
       "name": "LogBlock",
       "adapter": "logblock",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/logblock_run_20260630",
-      "python": "/home/abebts130613/logblock_run_20260630/.venv/bin/python",
-      "defaults": {"dataset": "Apache", "backend": "xz"},
-      "parameter_sweeps": [],
-      "note": "当前独立入口只定义了 Apache 格式，其他数据集记录为不支持。LogBlock 公开包没有完整逆变换。"
-    },
-    {
-      "name": "ELISE",
-      "adapter": "elise",
-      "mode": "batch",
-      "query_capable": false,
-      "runtime_dir": "/home/abebts130613/elise_2021_run_20260629",
+      "runtime_dir": "suppmaterial-21-kundi-logblock",
       "python": "python3",
       "defaults": {
-        "training_bytes": 100000,
-        "timesteps": 24,
-        "hidden_size": 24,
-        "batch_size": 256,
-        "epochs": 1,
-        "streams": 64,
-        "seed": 42
+        "dataset": "Apache",
+        "block_bytes": 16384,
+        "process_all_blocks": true,
+        "backend": "lz4",
+        "compression_level": 0,
+        "container": "logblock_lossless_lz4_v1"
       },
-      "parameter_sweeps": []
+      "parameter_sweeps": [],
+      "note": "Full-input byte-exact LogBlock lossless-v1. Whole-record 16KiB blocks; exact delimiters, unmatched records and newline bytes; LogBlock column heuristics; independent raw-LZ4 frames. Decompression includes decode, inverse transforms, record reconstruction and output writes. Codec and runner both enforce SHA-256."
     },
     {
       "name": "LogShrink",
       "adapter": "logshrink",
       "mode": "batch",
       "query_capable": false,
+      "unsupported_datasets": [
+        "Android_v1"
+      ],
       "python": "python3",
-      "pythonpath": "../LogReducer/venv/lib/python3.12/site-packages",
-      "defaults": {"kernel": "lzma", "window": 50, "threshold": 10, "sampling_candidates": 16, "threads": 1, "header_length": 5},
-      "header_lengths": {"Android": 6, "Apache": 6, "BGL": 9, "Hadoop": 5, "HDFS": 5, "HealthApp": 3, "HPC": 6, "Linux": 5, "Mac": 5, "OpenSSH": 5, "OpenStack": 7, "Proxifier": 4, "Spark": 4, "Thunderbird": 9, "Windows": 4, "Zookeeper": 6},
-      "supported_datasets": ["Android", "Apache", "BGL", "Hadoop", "HDFS", "HealthApp", "HPC", "Linux", "Mac", "OpenSSH", "OpenStack", "Proxifier", "Spark", "Thunderbird", "Windows", "Zookeeper"],
+      "pythonpath": [],
+      "defaults": {
+        "kernel": "lzma",
+        "window": 50,
+        "threshold": 10,
+        "sampling_candidates": 16,
+        "threads": 1,
+        "header_length": 5
+      },
+      "header_lengths": {
+        "Android": 6,
+        "Apache": 6,
+        "BGL": 9,
+        "Hadoop": 5,
+        "HDFS": 5,
+        "HealthApp": 3,
+        "HPC": 6,
+        "Linux": 5,
+        "Mac": 5,
+        "OpenSSH": 5,
+        "OpenStack": 7,
+        "Proxifier": 4,
+        "Spark": 4,
+        "Thunderbird": 9,
+        "Windows": 4,
+        "Zookeeper": 6
+      },
+      "supported_datasets": [
+        "Android",
+        "Apache",
+        "BGL",
+        "Hadoop",
+        "HDFS",
+        "HealthApp",
+        "HPC",
+        "Linux",
+        "Mac",
+        "OpenSSH",
+        "OpenStack",
+        "Proxifier",
+        "Spark",
+        "Thunderbird",
+        "Windows",
+        "Zookeeper"
+      ],
       "parameter_sweeps": [],
-      "note": "Uses the public python_compression/run.py entry with isolated symlinked inputs; JSON and non-LogHub formats are unsupported."
+      "note": "Uses the public python_compression/run.py entry with isolated inputs and a cached offline template profile trained once per effective dataset. Template training time/RSS are reported separately and excluded from compression throughput/RSS; template bytes remain included once per condition. Lossless zero-header mode avoids numeric and whitespace canonicalization, while a measured in-archive framing manifest preserves LF/CRLF/final-line state. JSON and non-LogHub formats remain unsupported; Android_v1 remains excluded because the public codec narrows 64-bit values."
     },
     {
       "name": "Denum",
       "adapter": "denum",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/denum_run_20260706",
-      "defaults": {"block_lines": 100000, "mode": 1},
-      "parameter_sweeps": ["block_lines"],
-      "unsupported_datasets": ["oceanbase"]
+      "defaults": {
+        "block_lines": 100000,
+        "mode": 1
+      },
+      "build": "cd Denum-G-main && g++ -O3 -std=c++17 -o denum_compress denum_compress.cpp -lboost_iostreams -lpthread -lpcre2-8",
+      "parameter_sweeps": []
     },
     {
-      "name": "PBC-L",
-      "adapter": "pbc",
+      "name": "PBC-LZ4-custom",
+      "adapter": "unavailable",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/pbc_lz4_run_20260627",
+      "runtime_dir": "pbc",
       "defaults": {
         "compress_method": "pbc_lz4",
         "pattern_size": 20,
-        "train_data_number": 500,
-        "train_threads": 16,
-        "max_record_size": 1048576
+        "training_bytes_min": 2097152,
+        "train_threads": 4,
+        "max_record_size": 8388608
       },
       "parameter_sweeps": [],
-      "note": "PBC file API skips inputs with any single record larger than 1MiB."
+      "reason": "Disabled for the server run: the custom PBC-LZ4 backend is no longer part of the requested experiment set or the validated no-LZ4 runtime.",
+      "note": "Disabled for the server run: the custom PBC-LZ4 backend is no longer part of the requested experiment set or the validated no-LZ4 runtime."
+    },
+    {
+      "name": "PBC-LZMA-9-external",
+      "adapter": "pbc",
+      "mode": "batch",
+      "query_capable": false,
+      "runtime_dir": "pbc",
+      "defaults": {
+        "compress_method": "pbc_only",
+        "external_lzma_level": 9,
+        "pattern_size": 20,
+        "training_bytes_min": 2097152,
+        "train_threads": 4,
+        "max_record_size": 8388608
+      },
+      "parameter_sweeps": [],
+      "note": "Reproducible external composition: PBC_ONLY record stream piped into xz --format=lzma -9. This is explicitly not claimed to be the paper's unpublished internal PBC_L implementation.",
+      "helper_cxx": "g++"
     },
     {
       "name": "PBC-Z",
       "adapter": "pbc",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/pbc_run_20260626",
+      "runtime_dir": "pbc",
       "defaults": {
-        "compress_method": "pbc_zstd",
+        "compress_method": "pbc_only",
+        "external_zstd_level": 3,
         "pattern_size": 20,
-        "train_data_number": 500,
-        "train_threads": 16,
-        "max_record_size": 1048576
+        "training_bytes_min": 2097152,
+        "train_threads": 4,
+        "max_record_size": 8388608
       },
-      "parameter_sweeps": []
+      "parameter_sweeps": [],
+      "note": "Paper-aligned file compression: train/apply PBC_ONLY patterns, then compress the complete PBC archive with Zstd level 3. The internal pbc_zstd file CLI is not used because it bypasses secondary encoding.",
+      "helper_cxx": "g++"
     },
     {
       "name": "Cowic",
       "adapter": "cowic",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/cowic_run_20260630",
-      "defaults": {"sample_ratio": 0.01},
+      "runtime_dir": "cowic",
+      "defaults": {
+        "sample_ratio": 0.01
+      },
       "parameter_sweeps": [],
-      "unsupported_datasets": ["HPC", "Mac", "oceanbase"],
-      "note": "HPC escape sequences and Mac UTF-8 records were not restored byte/record-equivalently by the public CLI."
+      "note": "Cowic runs through a reversible percent-escaping wrapper so inputs with backslash escapes or UTF-8 bytes are restored byte-equivalently. Cowic is excluded from the formal query experiment because the public code has no compressed-state query interface."
+    },
+    {
+      "name": "LogCloud",
+      "adapter": "logcloud",
+      "mode": "batch",
+      "query_capable": true,
+      "query_ids": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q6"
+      ],
+      "runtime_dir": "logcloud",
+      "python": "python3",
+      "defaults": {
+        "batch_lines": 262144
+      },
+      "input_groups": [
+        "Text/半结构化"
+      ],
+      "parameter_sweeps": [],
+      "note": "Includes UTF-8 text-to-Parquet conversion and all Maui/Kauai/Oahu/Hawaii index files. Native queries return __row_id__ alongside matched logs, eliminating the adapter's former second full-Parquet scan. LogCloud's own single brute-force branch remains available for template/dictionary hits. Unsupported adapter scan fallbacks are excluded from the formal query plan. The public code has no complete log reconstruction API, so decompression correctness is not reported."
     },
     {
       "name": "CLP-Text",
       "adapter": "clp",
       "mode": "batch",
       "query_capable": true,
-      "runtime_dir": "/home/abebts130613/clp_run_20260629",
-      "defaults": {"compression_level": 3, "block_bytes": 67108864},
-      "parameter_sweeps": ["block_bytes"]
+      "query_ids": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4",
+        "Q6"
+      ],
+      "runtime_dir": "clp",
+      "defaults": {
+        "compression_level": 3,
+        "block_bytes": 67108864,
+        "compression_cpu_core": 0,
+        "compression_threads": 1,
+        "compression_repetitions": 5,
+        "compression_aggregation": "drop_fastest_and_slowest_then_mean_throughput"
+      },
+      "parameter_sweeps": [],
+      "note": "Compression is pinned to CPU 0 with taskset and environment thread limits. Five independent runs are measured; the fastest and slowest per-run throughputs are discarded and the remaining three are averaged."
     },
     {
       "name": "LogGrep",
       "adapter": "loggrep",
       "mode": "batch",
       "query_capable": true,
-      "runtime_dir": "/home/abebts130613/LogGrep_run_20260630",
-      "defaults": {"block_bytes": 67108864},
-      "parameter_sweeps": ["block_bytes"]
+      "query_ids": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q6"
+      ],
+      "defaults": {
+        "block_bytes": 67108864,
+        "compression_cpu_core": 0,
+        "compression_threads": 1,
+        "compression_repetitions": 5,
+        "compression_aggregation": "drop_fastest_and_slowest_then_mean_throughput"
+      },
+      "parameter_sweeps": [],
+      "note": "Compression is pinned to CPU 0 with taskset; LogGrep-compression.py receives --threads 1. Five independent compression runs are measured; the fastest and slowest per-run throughputs are discarded and the remaining three are averaged. Formal Q1 uses the patched upstream materialization path to return every matching complete log record; Q2 remains a point lookup and Q3 retains bounded materialization. Q6 retains the native full-count result without materializing log records."
     },
     {
       "name": "LogCrisp",
       "adapter": "logcrisp",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/logcrisp_run_20260630",
-      "defaults": {"sample_ratio": 0.01},
+      "runtime_dir": "logcrisp-vendored-code",
+      "defaults": {
+        "sample_ratio": 0.01,
+        "query_mode": "decompress_scan",
+        "secondary_zstd_level": 3
+      },
       "parameter_sweeps": [],
-      "note": "公开代码没有论文中的聚合/查询引擎，因此只测训练、压缩和内部单元解压。"
+      "note": "LogCrisp 内部压缩产物、恢复顺序所需 .eid 和模板模型会被确定性打包，并使用 ZSTD level 3 进行外层二次压缩；压缩大小只统计外层归档，压缩和解压时间均包含内外两级处理。重复 .outlier 和调试 .zst.meta 不进入归档。公开代码没有论文中的聚合/查询引擎，因此 LogCrisp 已从正式查询实验中排除。"
     },
     {
       "name": "μSlope（CLP-JSON）",
-      "adapter": "unavailable",
+      "adapter": "clp_json",
       "mode": "batch",
       "query_capable": true,
-      "reason": "工作区没有 μSlope 独立源码；CLP-JSON 已在 CLP 项目中单独跑通过，当前统一 runner 不把它伪装成 μSlope。"
+      "query_ids": [
+        "Q1",
+        "Q2",
+        "Q3",
+        "Q4",
+        "Q5",
+        "Q6"
+      ],
+      "runtime_dir": "clp",
+      "defaults": {
+        "compression_level": 3,
+        "block_bytes": 67108864,
+        "timestamp_keys": {
+          "spark-event-logs": "Timestamp",
+          "elasticsearch": "\\@timestamp",
+          "cockroachdb": "timestamp"
+        }
+      },
+      "input_groups": [
+        "JSON"
+      ],
+      "parameter_sweeps": [],
+      "note": "Runs the validated CLP structured JSON CLI (clp-s) built from the repository clp directory. Q1-Q6 use one frozen per-dataset instance; Q6 measures the native filtered search and records its returned-row count."
     },
     {
       "name": "PBC",
       "adapter": "pbc",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/pbc_run_20260626",
+      "runtime_dir": "pbc",
       "defaults": {
         "compress_method": "pbc_only",
         "pattern_size": 20,
-        "train_data_number": 500,
-        "train_threads": 16,
-        "max_record_size": 1048576
+        "training_bytes_min": 2097152,
+        "train_threads": 4,
+        "max_record_size": 8388608
       },
-      "parameter_sweeps": []
+      "parameter_sweeps": [],
+      "note": "PBC file API skips inputs with any single record larger than 8MiB. PBC is excluded from the formal query experiment because its paper and public code provide random-access decompression rather than compressed-state predicate evaluation.",
+      "helper_cxx": "g++"
     },
     {
       "name": "PBC-F",
       "adapter": "pbc",
       "mode": "batch",
       "query_capable": false,
-      "runtime_dir": "/home/abebts130613/pbc_run_20260626",
+      "runtime_dir": "pbc",
       "defaults": {
         "compress_method": "pbc_fsst",
         "pattern_size": 20,
-        "train_data_number": 500,
-        "train_threads": 16,
-        "max_record_size": 1048576
+        "training_bytes_min": 2097152,
+        "train_threads": 4,
+        "max_record_size": 8388608
       },
-      "parameter_sweeps": []
+      "parameter_sweeps": [],
+      "note": "PBC-F uses the record API so FSST secondary encoding is actually applied, with a versioned varint-length binary container for lossless file reconstruction. It remains excluded from the formal query experiment because it does not provide compressed-state predicate evaluation.",
+      "helper_cxx": "g++"
     },
     {
       "name": "LogLite-b",
       "adapter": "loglite",
       "mode": "streaming",
       "query_capable": false,
-      "defaults": {"variant": "b"},
-      "build": "cd LogLite/LogLite-b && g++ -Ofast -march=native -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli -mavx512f && cd ../LogLite-B && g++ -Ofast -march=native -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli -mavx512f",
-      "parameter_sweeps": []
+      "defaults": {
+        "variant": "b"
+      },
+      "input_groups": [
+        "Text/半结构化",
+        "JSON"
+      ],
+      "build": "cd LogLite/LogLite-b && ${CXX:-g++} -O3 -std=c++17 -march=native -mavx2 -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli && cd ../LogLite-B && ${CXX:-g++} -O3 -std=c++17 -march=native -mavx2 -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli",
+      "parameter_sweeps": [],
+      "note": "LogLite accepts line-delimited text and JSON records. The patched CLI preserves the original input bytes, including CRLF, missing final newlines, embedded JSON escapes, and records longer than MAX_LEN."
     },
     {
       "name": "LogLite-BZ",
       "adapter": "loglite",
-      "mode": "streaming",
+      "mode": "batch",
       "query_capable": false,
-      "defaults": {"variant": "BZ"},
-      "build": "cd LogLite/LogLite-b && g++ -Ofast -march=native -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli -mavx512f && cd ../LogLite-B && g++ -Ofast -march=native -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli -mavx512f",
-      "parameter_sweeps": []
+      "defaults": {
+        "variant": "BZ"
+      },
+      "input_groups": [
+        "Text/半结构化",
+        "JSON"
+      ],
+      "build": "cd LogLite/LogLite-b && ${CXX:-g++} -O3 -std=c++17 -march=native -mavx2 -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli && cd ../LogLite-B && ${CXX:-g++} -O3 -std=c++17 -march=native -mavx2 -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli",
+      "parameter_sweeps": [],
+      "note": "LogLite-BZ accepts line-delimited text and JSON records; the LogLite archive is additionally compressed with Zstd level 3."
     },
     {
       "name": "LogLite-BL",
       "adapter": "loglite",
-      "mode": "streaming",
+      "mode": "batch",
       "query_capable": false,
-      "defaults": {"variant": "BL"},
-      "build": "cd LogLite/LogLite-b && g++ -Ofast -march=native -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli -mavx512f && cd ../LogLite-B && g++ -Ofast -march=native -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli -mavx512f",
-      "parameter_sweeps": []
+      "defaults": {
+        "variant": "BL"
+      },
+      "input_groups": [
+        "Text/半结构化",
+        "JSON"
+      ],
+      "build": "cd LogLite/LogLite-b && ${CXX:-g++} -O3 -std=c++17 -march=native -mavx2 -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli && cd ../LogLite-B && ${CXX:-g++} -O3 -std=c++17 -march=native -mavx2 -fdiagnostics-color=always -g ./src/compress/*.cc ./src/common/*.cc ./src/tools/*.cc -I ./src -o ./src/tools/xorc-cli",
+      "parameter_sweeps": [],
+      "note": "LogLite-BL accepts line-delimited text and JSON records; the LogLite archive is additionally compressed with LZMA level 6."
     },
     {
       "name": "CLP-logging Library",
       "adapter": "clp_loglib",
       "mode": "streaming",
-      "query_capable": true,
-      "runtime_dir": "/home/abebts130613/clp_loglib_py_run_20260629",
-      "python": "/home/abebts130613/clp_loglib_py_run_20260629/.venv/bin/python",
+      "query_capable": false,
+      "runtime_dir": "clp",
+      "python": "python3",
       "parameter_sweeps": [],
-      "note": "Evaluated through a file-to-logging-handler bridge; this is streaming ingestion into CLP IR, not byte-equivalent offline decompression."
+      "note": "Evaluated through a file-to-logging-handler bridge for compression experiments; excluded from the formal query experiment so that only CLP-Text, LogGrep, μSlope（CLP-JSON） and LogCloud are queried."
     }
   ],
   "sensitivity": {
-    "block_lines": [10000, 50000, 100000],
-    "block_bytes": [16777216, 67108864, 104857600],
-    "segment_flush_size": [1048576, 4194304, 16777216, 67108864],
-    "raw_size_bytes": [104857600],
+    "designs": [
+      {
+        "name": "batch_external_input_blocks",
+        "mode": "batch",
+        "parameter": "input_block_size",
+        "values": [
+          20971520,
+          41943040,
+          62914560,
+          83886080
+        ],
+        "datasets": [
+          {
+            "name": "HDFS",
+            "condition_prefix": "BT"
+          },
+          {
+            "name": "cockroachdb",
+            "condition_prefix": "BJ"
+          }
+        ],
+        "methods": [
+          "logzip",
+          "LogReducer",
+          "LogBlock",
+          "LogShrink",
+          "Denum",
+          "PBC-LZMA-9-external",
+          "PBC-Z",
+          "Cowic",
+          "CLP-Text",
+          "LogGrep",
+          "LogCrisp",
+          "μSlope（CLP-JSON）",
+          "PBC",
+          "PBC-F",
+          "LogLite-BZ",
+          "LogLite-BL",
+          "LogCloud"
+        ],
+        "note": "Runner-external whole-record input blocks at 20/40/60/80 MiB. Every enabled batch method is included. Offline templates/models for PBC, LogZip, LogReducer and LogShrink are trained once on the complete effective input and reused across all parameter values and partitions; training time is reported separately and excluded from compression throughput. ELISE is absent because its CPU-compatible implementation was removed from the validated experiment configuration."
+      },
+      {
+        "name": "streaming_external_flush_segments",
+        "mode": "streaming",
+        "parameter": "segment_flush_size",
+        "values": [
+          1048576,
+          4194304,
+          16777216,
+          67108864
+        ],
+        "datasets": [
+          {
+            "name": "HDFS",
+            "condition_prefix": "ST"
+          },
+          {
+            "name": "cockroachdb",
+            "condition_prefix": "SJ"
+          }
+        ],
+        "methods": [
+          "LogArchive",
+          "LogLite-b",
+          "CLP-logging Library"
+        ],
+        "note": "Runner-external whole-record accumulation followed by per-segment archive finalization/flush. LogArchive is evaluated as one independently finalized archive per segment; LogLite-b is the only LogLite variant in this group."
+      }
+    ],
     "excluded": [
       "模板/相似度阈值、字典规模、训练比例、schema、window、backend 等方法私有参数固定为当前稳定值或原论文/仓库默认值。",
       "disable-step、移除模块、替换模块属于消融实验，不进入本轮统一主实验。"
     ]
   },
   "queries": [
-    {"id": "Q1", "kind": "keyword", "loggrep": "ERROR", "clp": "*ERROR*"},
-    {"id": "Q2", "kind": "boolean_text", "loggrep": "Exception or WARN"},
-    {"id": "Q3", "kind": "time_range"},
-    {"id": "Q4", "kind": "field_predicate"},
-    {"id": "Q5", "kind": "template_or_id"},
-    {"id": "Q6", "kind": "aggregation"},
-    {"id": "Q7", "kind": "no_match", "loggrep": "__CODEX_INTENTIONAL_NO_MATCH_7f93a1__", "clp": "*__CODEX_INTENTIONAL_NO_MATCH_7f93a1__*"},
-    {"id": "Q8", "kind": "multi_predicate"}
+    {
+      "id": "Q1",
+      "kind": "keyword_contains",
+      "instances_per_dataset": 1,
+      "selection": "deterministic_most_frequent_informative_token"
+    },
+    {
+      "id": "Q2",
+      "kind": "point_lookup",
+      "instances_per_dataset": 1,
+      "selection": "deterministic_unique_identifier_with_single_record_baseline",
+      "return_limit": 1
+    },
+    {
+      "id": "Q3",
+      "kind": "no_match",
+      "instances_per_dataset": 1,
+      "selection": "deterministic_sha256_sentinel"
+    },
+    {
+      "id": "Q4",
+      "kind": "time_range",
+      "instances_per_dataset": 1,
+      "selection": "middle_ten_percent_of_valid_time_span"
+    },
+    {
+      "id": "Q5",
+      "kind": "numeric_range",
+      "instances_per_dataset": 1,
+      "selection": "fixed_field_interquartile_half_open_range"
+    },
+    {
+      "id": "Q6",
+      "kind": "condition_count",
+      "instances_per_dataset": 1,
+      "source_query_id": "Q1"
+    },
+    {
+      "id": "Q7",
+      "kind": "time_bucket",
+      "instances_per_dataset": 1,
+      "selection": "deterministic_natural_granularity_nearest_50_to_200_nonempty_buckets"
+    },
+    {
+      "id": "Q8",
+      "kind": "group_by",
+      "instances_per_dataset": 1,
+      "selection": "normalized_template_for_text_fixed_categorical_field_for_json"
+    }
   ]
 }

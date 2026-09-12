@@ -1,0 +1,14 @@
+{
+  "dataset": "Zookeeper",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Zookeeper\\sample.log",
+  "sample_size_bytes": 2098032,
+  "sample_sha256": "144b430c952692d76b502499aa6eb52f247bd379c6c1b0958644a2f6d14747b2",
+  "hints": [],
+  "decision_note": "Date and time are split and lack a timezone; no stable numeric or IP key passed the rule.",
+  "records": 15085,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

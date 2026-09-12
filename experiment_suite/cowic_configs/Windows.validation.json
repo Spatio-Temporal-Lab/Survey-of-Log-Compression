@@ -1,0 +1,14 @@
+{
+  "dataset": "Windows",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Windows\\sample.log",
+  "sample_size_bytes": 2100904,
+  "sample_sha256": "bee8fdb056bcf4fd0545f73639238189e8d40ddea0cccdb7d19a4e5c0871bccf",
+  "hints": [],
+  "decision_note": "The timestamp is not a timezone-bearing Cowic timestamp column; no numeric or IP key passed.",
+  "records": 8691,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

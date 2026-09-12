@@ -1,0 +1,14 @@
+{
+  "dataset": "OpenStack",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\OpenStack\\sample.log",
+  "sample_size_bytes": 2100721,
+  "sample_sha256": "5d0f83a5b53ab6b9b99254c2949e80045059ac6f91697200a36d44934ba5c02b",
+  "hints": [],
+  "decision_note": "The numeric PID column has only 8.11% distinct values, below the fixed 10% rule.",
+  "records": 7105,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

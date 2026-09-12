@@ -33,6 +33,82 @@ def split_list(alist):
 def split_para(seires):
     return seires.map(split_list)
 
+
+def _render_parameterized_template(template, parameters):
+    parts = template.split("<*>")
+    if len(parts) - 1 != len(parameters):
+        return None
+    pieces = [parts[0]]
+    for parameter, literal in zip(parameters, parts[1:]):
+        pieces.extend((parameter, literal))
+    return "".join(pieces)
+
+
+def _exact_parameter_list(content, template, pattern_cache):
+    cached = pattern_cache.get(template)
+    if cached is None:
+        parts = template.split("<*>")
+        cached = re.compile(
+            "^" + "(.*?)".join(re.escape(part) for part in parts) + "$",
+            re.DOTALL,
+        )
+        pattern_cache[template] = cached
+    match = cached.fullmatch(content)
+    return tuple(match.groups()) if match is not None else None
+
+
+def normalize_parameter_lists(dataframe):
+    """Guarantee that every stored parameter list reconstructs Content."""
+    required = {"Content", "EventId", "EventTemplate", "ParameterList"}
+    if not required.issubset(dataframe.columns):
+        return dataframe
+
+    existing_event_ids = set(dataframe["EventId"])
+    raw_event_id = "__LOGZIP_RAW__"
+    while raw_event_id in existing_event_ids:
+        raw_event_id += "_"
+    pattern_cache = {}
+    repaired = 0
+    raw_fallback = 0
+    event_ids = []
+    templates = []
+    parameter_lists = []
+    for event_id, content, template, parameters in zip(
+        dataframe["EventId"],
+        dataframe["Content"],
+        dataframe["EventTemplate"],
+        dataframe["ParameterList"],
+    ):
+        values = list(parameters) if isinstance(parameters, (list, tuple)) else []
+        if _render_parameterized_template(template, values) != content:
+            exact = _exact_parameter_list(content, template, pattern_cache)
+            if exact is None:
+                event_id = raw_event_id
+                template = "<*>"
+                values = [content]
+                raw_fallback += 1
+            else:
+                values = list(exact)
+                repaired += 1
+        event_ids.append(event_id)
+        templates.append(template)
+        parameter_lists.append(values)
+
+    dataframe["EventId"] = event_ids
+    dataframe["EventTemplate"] = templates
+    dataframe["ParameterList"] = parameter_lists
+    if repaired:
+        print(
+            "Repaired {} mismatched parameter lists before packing.".format(repaired),
+            flush=True,
+        )
+    if raw_fallback:
+        print(
+            "Stored {} records as lossless raw parameters.".format(raw_fallback),
+            flush=True,
+        )
+    return dataframe
+
 def split_normal(dataframe):
     return [dataframe[col].map(split_item).tolist() \
             for col in dataframe.columns]
@@ -47,7 +123,7 @@ def baseN(num, b):
 
 class Ziplog():
     def __init__(self, logformat, outdir, outname, kernel="gz",
-                 tmp_dir="", level=3, lossy=False):
+                 tmp_dir="", level=3, lossy=False, match_workers=1):
         self.logformat = logformat
         self.outdir = outdir
         self.outname = outname
@@ -56,6 +132,7 @@ class Ziplog():
         self.level = level
         self.lossy = lossy
         self.tmp_dir = tmp_dir
+        self.match_workers = max(1, int(match_workers))
         
         self.splitting_time = 0
         self.packing_time = 0
@@ -112,9 +189,10 @@ class Ziplog():
         for filename, paras in self.file_para_dict.items():
             para_set = set(paras)
             for upara in para_set:
-                index += 1
-                index_64 = baseN(index, 64)
-                para_index_dict[upara] = index_64
+                if upara not in para_index_dict:
+                    index += 1
+                    index_64 = baseN(index, 64)
+                    para_index_dict[upara] = index_64
             paras_mapped = [para_index_dict[para] for para in paras]
             self.file_para_dict[filename] = paras_mapped
         self.index_para_dict = {v:k for k,v in para_index_dict.items()}
@@ -213,6 +291,7 @@ class Ziplog():
         
     def zip_dataframe(self, log_dataframe):
         self.log_dataframe = log_dataframe.fillna("")
+        self.log_dataframe = normalize_parameter_lists(self.log_dataframe)
         
         t1 = time.time()
         if self.level == 1:
@@ -235,7 +314,17 @@ class Ziplog():
     def match_logs(self, log_dataframe, templates_filepath):
         with open(templates_filepath) as fr:
             templates = [item.strip() for item in fr.readlines()]
-        matcher = treematch.PatternMatch(tmp_dir=self.tmp_dir, outdir=self.outdir, logformat=self.logformat)
+        # Matching duplicate log messages repeatedly is both unnecessary and
+        # catastrophic on large Android traces with thousands of Drain
+        # templates.  PatternMatch's optimized mode matches each distinct
+        # Content value once and maps the identical result back to all rows.
+        matcher = treematch.PatternMatch(
+            tmp_dir=self.tmp_dir,
+            outdir=self.outdir,
+            logformat=self.logformat,
+            n_workers=self.match_workers,
+            optimized=True,
+        )
         structured_log = matcher.match(templates, log_dataframe=log_dataframe)
         return structured_log
         

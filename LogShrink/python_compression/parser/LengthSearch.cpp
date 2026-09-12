@@ -15,6 +15,7 @@ int LengthSearch::addTemplate(int eid, std::string *tokens, int length, int Temp
 //    cout << "paraLength = " << tempnode->paraLength << endl;
 
     LengthTemplatePool[TemplateLength].push_back(tempnode);
+    return 0;
 }
 
 templateNode *LengthSearch::SearchTemplate(std::string *tokens, int length, int realLength)

@@ -28,8 +28,12 @@ namespace clp_s {
 class StandardOutputHandler : public ::clp_s::search::OutputHandler {
 public:
     // Constructors
-    explicit StandardOutputHandler(bool should_output_metadata = false)
-            : ::clp_s::search::OutputHandler(should_output_metadata, true) {}
+    explicit StandardOutputHandler(
+            uint64_t& remaining_results,
+            bool should_output_metadata = false
+    )
+            : ::clp_s::search::OutputHandler(should_output_metadata, true),
+              m_remaining(remaining_results) {}
 
     // Methods inherited from OutputHandler
     void write(
@@ -38,10 +42,24 @@ public:
             std::string_view archive_id,
             int64_t log_event_idx
     ) override {
-        std::cout << archive_id << ": " << log_event_idx << ": " << timestamp << " " << message;
+        if (m_remaining > 0) {
+            std::cout << archive_id << ": " << log_event_idx << ": " << timestamp << " "
+                      << message;
+            --m_remaining;
+        }
     }
 
-    void write(std::string_view message) override { std::cout << message; }
+    void write(std::string_view message) override {
+        if (m_remaining > 0) {
+            std::cout << message;
+            --m_remaining;
+        }
+    }
+
+    [[nodiscard]] auto is_full() const -> bool override { return 0 == m_remaining; }
+
+private:
+    uint64_t& m_remaining;
 };
 
 /**

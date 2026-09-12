@@ -1,0 +1,14 @@
+{
+  "dataset": "Mac",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Mac\\sample.log",
+  "sample_size_bytes": 2104010,
+  "sample_sha256": "bf783e9210c3c8dfe7b0f49f569b4d5a3cd52c39c5de3c13c69e04683b16546d",
+  "hints": [],
+  "decision_note": "The syslog timestamp is split and lacks a timezone; its day field is low-cardinality.",
+  "records": 13663,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

@@ -193,6 +193,8 @@ if __name__ == "__main__":
     time2 = time.time() 
     tempStr = "{} Main finished, total time cost: {} , error num: {}".format(output_path, time2 - time1, gl_errorNum)
     print(tempStr)
+    if gl_errorNum:
+        raise SystemExit(1)
     call("rm -rf " + now_temp, shell=True)
 
    

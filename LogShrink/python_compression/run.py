@@ -111,6 +111,15 @@ def add_arguments(argparser):
                            default='0.5',
                            help="multiplicity threshold")
 
+    argparser.add_argument("--skip-training",
+                           action='store_true',
+                           help="reuse an existing template directory")
+
+    argparser.add_argument("--template-path",
+                           type=str,
+                           default=None,
+                           help="dataset template directory to train into or reuse")
+
 
 def atomic_addTime(step):
     lock.acquire()
@@ -221,6 +230,7 @@ if __name__ == "__main__":
     h = args.wh
     threshold = args.th
     mt = args.mt
+    skip_training = args.skip_training
 
     # log_file = args.log_file
     segmenting = True
@@ -251,7 +261,7 @@ if __name__ == "__main__":
         suffix = ".tar.gz"
     elif kernel == 'bz2':
         suffix = ".tar.bz2"
-    template_path = os.path.join("./template", ds)
+    template_path = args.template_path or os.path.join("./template", ds)
 
     compress_outdir = os.path.join(out_dir, ds)
     compressed_file = os.path.join(compress_outdir, compressed_fn + suffix)
@@ -271,23 +281,33 @@ if __name__ == "__main__":
     seg_path = os.path.join(input_dir, ds, ds + "_Segment/")
 
     if segmenting:
-        mkdir(template_path)
-        train_cmd = "python3 ./parser/training.py -I " + input_file + \
-            " -T " + template_path + " -L " + str(header_length)
-        os.system(train_cmd)
+        if not skip_training:
+            mkdir(template_path)
+            train_cmd = "python3 ./parser/training.py -I " + input_file + \
+                " -T " + template_path + " -L " + str(header_length)
+            train_status = os.system(train_cmd)
+            if train_status != 0:
+                raise RuntimeError("LogShrink template training failed: {}".format(train_status))
+        elif not os.path.isfile(os.path.join(template_path, "template.col")):
+            raise RuntimeError(
+                "--skip-training requires an existing template.col in {}".format(template_path)
+            )
 
         # segmenting
         mkdir(seg_path)
         _t_load_start = time.time()
-        f = open(input_file, encoding="ISO-8859-1")
+        # Segment records as opaque bytes.  The original path decoded UTF-8 as
+        # ISO-8859-1, stripped each record via list_write(), and re-encoded it
+        # as UTF-8.  That both produced mojibake and deleted CR/trailing spaces.
+        f = open(input_file, "rb")
         cou = 0
         count = 0
         buffer = []
         while True:
             line = f.readline()
             if not line:
-                list_write(os.path.join(
-                    seg_path, str(cou) + ".col"), buffer, True)
+                with open(os.path.join(seg_path, str(cou) + ".col"), "ab") as output:
+                    output.writelines(buffer)
                 break
 
             buffer.append(line)
@@ -295,8 +315,8 @@ if __name__ == "__main__":
 
             if count == blockSize:
                 count = 0
-                list_write(os.path.join(
-                    seg_path, str(cou) + ".col"), buffer, True)
+                with open(os.path.join(seg_path, str(cou) + ".col"), "wb") as output:
+                    output.writelines(buffer)
                 buffer = []
                 cou += 1
         print("LOGSHRINK_LOAD_TIME: {:.6f}".format(time.time() - _t_load_start))

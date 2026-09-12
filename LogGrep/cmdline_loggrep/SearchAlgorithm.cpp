@@ -722,26 +722,17 @@ int BM_Diff(char* text, int sIdx, int tLen, const char* pattern, BitMap* bitmap,
 //only return the first match
 int BM_Once(char* text, const char* pattern, int textLen, int* badc, int* goods)
 {
-	int pLen_1 = strlen(pattern) -1;
-	int i = pLen_1;
-    int j = pLen_1;
-    while(j < textLen && j >=0)
-    {  
-        while((i != 0) && (pattern[i] == text[j]))
-        {  
-            --i;  
-            --j;  
-        } 
-        if(i == 0 && pattern[i] == text[j])  
-        {  
-			return j;
-        }  
-        else  
-        {
-			j += goods[i] > badc[text[j]] ? goods[i] : badc[text[j]]; 
-        }
-        i = pLen_1;
-    }
+	int patternLen = strlen(pattern);
+	if(patternLen == 0) return 0;
+	if(text == NULL || textLen < patternLen) return -1;
+	// The upstream Boyer-Moore shift advanced from the already backtracked
+	// mismatch position, which skipped valid occurrences.  Keep the public
+	// literal-substring semantics and use a bounded, exact scan.
+	for(int offset = 0; offset <= textLen - patternLen; offset++)
+	{
+		if(memcmp(text + offset, pattern, patternLen) == 0)
+			return offset;
+	}
 	return -1;  
 }
 

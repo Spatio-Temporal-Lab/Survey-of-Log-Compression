@@ -28,7 +28,7 @@ namespace XORC
         ~Stream_Compress();
 
         void stream_compress(const std::string &single_data, boost::dynamic_bitset<> &output_data, uint64_t &len_output_data);
-        void stream_decompress(const boost::dynamic_bitset<> &single_data, const bool isRLE, const int window_id, std::string &output_data, std::string &xor_result);
+        void stream_decompress(const boost::dynamic_bitset<> &single_data, const bool isRLE, const size_t window_id, std::string &output_data, std::string &xor_result);
     };
 
 }

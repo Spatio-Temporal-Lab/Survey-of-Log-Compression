@@ -15,9 +15,8 @@ fn main() {
     // Link against Trainer.a
     println!("cargo:rustc-link-lib=static=Trainer");
 
-    // Keep the wheel independent of the host's libstdc++ version. The LogCloud
-    // C++ archives are already static, so use the same policy for their runtime.
-    println!("cargo:rustc-link-lib=static=stdc++");
+    // Link against C++ standard library
+    println!("cargo:rustc-link-lib=dylib=stdc++");
 
     // Rerun the build script if the static libraries change
     println!("cargo:rerun-if-changed=src/lava/logcloud/libCompressor.a");

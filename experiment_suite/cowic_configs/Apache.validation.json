@@ -1,0 +1,14 @@
+{
+  "dataset": "Apache",
+  "base_config": "D:\\DOWNLOAD\\论文\\cowic\\config.ini",
+  "sample": "D:\\CodexTemp\\cowic-profile-discovery\\Apache\\sample.log",
+  "sample_size_bytes": 2097988,
+  "sample_sha256": "3790480aeda9a4b3f3f1aec9fd35f3fee909996fda5370e1d002ec9955cb212a",
+  "hints": [],
+  "decision_note": "This is an Apache error log, not the access-log schema in Cowic's example; its timestamp lacks a timezone.",
+  "records": 21908,
+  "minimum_success_ratio": 0.99,
+  "minimum_number_distinct_ratio": 0.1,
+  "checks": [],
+  "accepted": true
+}

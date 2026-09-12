@@ -5,7 +5,7 @@ namespace XORC
     static bool isContinuous(const std::string &input, int i, int &i_len)
     {
         i++;
-        while (input[i] == '\0' && i < input.size())
+        while (i < input.size() && input[i] == '\0')
         {
             i_len++;
             i++;

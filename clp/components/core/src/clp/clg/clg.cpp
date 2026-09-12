@@ -1,5 +1,6 @@
 #include <sys/stat.h>
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -79,7 +80,8 @@ static size_t search_files(
         vector<Query>& queries,
         CommandLineArguments::OutputMethod output_method,
         Archive& archive,
-        MetadataDB::FileIterator& file_metadata_ix
+        MetadataDB::FileIterator& file_metadata_ix,
+        size_t max_num_results
 );
 /**
  * Prints search result to stdout in text format
@@ -200,7 +202,8 @@ static bool search(
         CommandLineArguments& command_line_args,
         Archive& archive,
         log_surgeon::lexers::ByteLexer& lexer,
-        bool use_heuristic
+        bool use_heuristic,
+        size_t& remaining_results
 ) {
     ErrorCode error_code;
     auto search_begin_ts = command_line_args.get_search_begin_ts();
@@ -283,7 +286,8 @@ static bool search(
                         queries,
                         command_line_args.get_output_method(),
                         archive,
-                        *file_metadata_ix
+                        *file_metadata_ix,
+                        remaining_results
                 );
             } else {
                 auto file_metadata_ix_ptr = archive.get_file_iterator(
@@ -298,17 +302,28 @@ static bool search(
                         queries,
                         command_line_args.get_output_method(),
                         archive,
-                        file_metadata_ix
+                        file_metadata_ix,
+                        remaining_results
                 );
+                remaining_results -= std::min(remaining_results, num_matches);
                 for (auto segment_id : ids_of_segments_to_search) {
+                    if (0 == remaining_results) {
+                        break;
+                    }
                     file_metadata_ix.set_segment_id(segment_id);
-                    num_matches += search_files(
+                    auto const segment_matches = search_files(
                             queries,
                             command_line_args.get_output_method(),
                             archive,
-                            file_metadata_ix
+                            file_metadata_ix,
+                            remaining_results
                     );
+                    num_matches += segment_matches;
+                    remaining_results -= std::min(remaining_results, segment_matches);
                 }
+            }
+            if (is_superseding_query) {
+                remaining_results -= std::min(remaining_results, num_matches);
             }
             SPDLOG_DEBUG("# matches found: {}", num_matches);
         }
@@ -363,7 +378,8 @@ static size_t search_files(
         vector<Query>& queries,
         CommandLineArguments::OutputMethod const output_method,
         Archive& archive,
-        MetadataDB::FileIterator& file_metadata_ix
+        MetadataDB::FileIterator& file_metadata_ix,
+        size_t max_num_results
 ) {
     size_t num_matches = 0;
 
@@ -386,15 +402,20 @@ static size_t search_files(
     }
 
     // Run all queries on each file
-    for (; file_metadata_ix.has_next(); file_metadata_ix.next()) {
+    for (; file_metadata_ix.has_next() && num_matches < max_num_results;
+         file_metadata_ix.next())
+    {
         if (open_compressed_file(file_metadata_ix, archive, compressed_file)) {
             Grep::calculate_sub_queries_relevant_to_file(compressed_file, queries);
 
             for (auto const& query : queries) {
+                if (num_matches >= max_num_results) {
+                    break;
+                }
                 archive.reset_file_indices(compressed_file);
                 num_matches += Grep::search_and_output(
                         query,
-                        SIZE_MAX,
+                        max_num_results - num_matches,
                         archive,
                         compressed_file,
                         output_func,
@@ -551,6 +572,7 @@ int main(int argc, char const* argv[]) {
 
     string archive_id;
     Archive archive_reader;
+    size_t remaining_results = command_line_args.get_max_num_results();
     for (auto archive_ix = std::unique_ptr<GlobalMetadataDB::ArchiveIterator>(get_archive_iterator(
                  *global_metadata_db,
                  command_line_args.get_file_path(),
@@ -560,6 +582,9 @@ int main(int argc, char const* argv[]) {
          archive_ix->contains_element();
          archive_ix->get_next())
     {
+        if (0 == remaining_results) {
+            break;
+        }
         archive_ix->get_id(archive_id);
         auto archive_path = archives_dir / archive_id;
 
@@ -606,7 +631,15 @@ int main(int argc, char const* argv[]) {
         }
 
         // Perform search
-        if (!search(search_strings, command_line_args, archive_reader, *lexer_ptr, use_heuristic)) {
+        if (!search(
+                    search_strings,
+                    command_line_args,
+                    archive_reader,
+                    *lexer_ptr,
+                    use_heuristic,
+                    remaining_results
+            ))
+        {
             return -1;
         }
         archive_reader.close();

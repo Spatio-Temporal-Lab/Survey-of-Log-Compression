@@ -24,7 +24,7 @@
 #include "common/utils.h"
 #include "compress/pbc_fse_compress.h"
 #include "compress/pbc_fsst_compress.h"
-#include "compress/pbc_lz4_compress.h"
+// PBC_LZ4 header disabled for this server build.
 #include "compress/pbc_only_compress.h"
 #include "compress/pbc_zstd_compress.h"
 
@@ -42,7 +42,7 @@ PBC_Train::PBC_Train(CompressMethod compress_method, size_t num_threads, size_t 
       symbol_size_(symbol_size),
       buffer_size_(buffer_size) {
     if (thread_num_ > 0) {
-        thread_pool_ = new ThreadPool(64);
+        thread_pool_ = new ThreadPool(thread_num_);
         thread_pool2_ = new ThreadPool(thread_num_);
     }
 }
@@ -100,6 +100,7 @@ void PBC_Train::LoadData(char* data_buffer, int64_t len, int data_type) {
         pattern_len_with_escapestr = each_input_pattern_len;
         pattern_info.pattern_buffer = AddEscapeChar(each_input_pattern, pattern_len_with_escapestr);
         pattern_info.pattern_len = pattern_len_with_escapestr;
+        pattern_info.pattern_capacity = 3 * each_input_pattern_len;
         // cluster id initialization
         pattern_info.cluster_id = cluster_i++;
         // initially each cluster only contains 1 string
@@ -665,8 +666,7 @@ bool PBC_Train::CreateSecondaryEncoderData(char* pattern_buffer, int64_t& patter
             return CreateFsstTableUsingCompressedData(pattern_buffer, pattern_len);
         case PBC_ZSTD:
             return CreateZstdDictUsingCompressedData(pattern_buffer, pattern_len);
-        case PBC_LZ4:
-            return CreateLz4DictUsingCompressedData(pattern_buffer, pattern_len);
+        // PBC_LZ4 training branch disabled for this server build.
         case PBC_ONLY:
             // do nothig
             return true;
@@ -862,64 +862,7 @@ bool PBC_Train::CreateZstdDictUsingCompressedData(char* pattern_buffer, int64_t&
     return true;
 }
 
-bool PBC_Train::CreateLz4DictUsingCompressedData(char* pattern_buffer, int64_t& pattern_len) {
-    PBC::PBC_Compress* pbc_compress = new PBC_ONLY_Compress(symbol_size_, buffer_size_);
-    pbc_compress->ReadData(pattern_buffer, pattern_len);
-
-    int64_t data_pos = 0;
-    int64_t each_input_data_len = 0;
-    char* each_input_data = new char[len_];
-    char* compressed_data = new char[len_];
-    char* dict_buffer = new char[DEFAULT_LZ4_DICT_SIZE];
-    int dict_len = 0;
-
-    do {
-        each_input_data_len =
-            ReadPatternFromDataBuffer(data_pos, len_, data_buffer_, each_input_data, data_type_);
-        if (each_input_data_len == 0) {
-            continue;
-        }
-
-        size_t compress_result = pbc_compress->CompressUsingPattern(
-            each_input_data, each_input_data_len, compressed_data);
-        if (PBC::PBC_isError(compress_result)) {
-            PBC_LOG(ERROR) << "Compress failed when CreateLz4DictUsingCompressedData."
-                           << std::endl;
-            delete pbc_compress;
-            delete[] each_input_data;
-            delete[] compressed_data;
-            delete[] dict_buffer;
-            return false;
-        }
-
-        int copy_len = static_cast<int>(std::min<size_t>(compress_result, DEFAULT_LZ4_DICT_SIZE));
-        if (copy_len >= DEFAULT_LZ4_DICT_SIZE) {
-            pbc_memcpy(dict_buffer, compressed_data + compress_result - DEFAULT_LZ4_DICT_SIZE,
-                       DEFAULT_LZ4_DICT_SIZE);
-            dict_len = DEFAULT_LZ4_DICT_SIZE;
-        } else {
-            if (dict_len + copy_len > DEFAULT_LZ4_DICT_SIZE) {
-                int keep_len = DEFAULT_LZ4_DICT_SIZE - copy_len;
-                memmove(dict_buffer, dict_buffer + dict_len - keep_len, keep_len);
-                dict_len = keep_len;
-            }
-            pbc_memcpy(dict_buffer + dict_len, compressed_data, copy_len);
-            dict_len += copy_len;
-        }
-    } while (data_pos < len_);
-
-    if (dict_len > 0) {
-        pbc_memcpy(pattern_buffer + pattern_len, dict_buffer, dict_len);
-        pattern_len += dict_len;
-        pattern_buffer[pattern_len] = 0;
-    }
-
-    delete pbc_compress;
-    delete[] each_input_data;
-    delete[] compressed_data;
-    delete[] dict_buffer;
-    return true;
-}
+// PBC_LZ4 dictionary generation disabled for this server build.
 
 int64_t PBC_Train::TrainPattern(int k, char** pattern_buffer) {
     PreTrain();
@@ -971,6 +914,16 @@ int64_t PBC_Train::TrainPattern(int k, char** pattern_buffer) {
         auto MergePattern_end_time = std::chrono::steady_clock::now();
 
         int new_pattern_len = new_pattern.length();
+        size_t required_pattern_capacity = static_cast<size_t>(new_pattern_len) + 1;
+        if (required_pattern_capacity > pattern_infos_[cluster_id1].pattern_capacity) {
+            size_t grown_pattern_capacity = std::max(
+                required_pattern_capacity,
+                std::max<size_t>(1, pattern_infos_[cluster_id1].pattern_capacity) * 2);
+            char* grown_pattern_buffer = new char[grown_pattern_capacity];
+            delete[] pattern_infos_[cluster_id1].pattern_buffer;
+            pattern_infos_[cluster_id1].pattern_buffer = grown_pattern_buffer;
+            pattern_infos_[cluster_id1].pattern_capacity = grown_pattern_capacity;
+        }
         // update one_gram_table_
         std::vector<int> one_gram(symbol_size_, 0);
         pattern_infos_[cluster_id1].char_freq = new_pattern_len;

@@ -2,6 +2,7 @@
 param(
     [string]$Experiments = "main,sensitivity,query",
     [string]$Methods = "",
+    [string]$QueryMethods = "",
     [string]$Datasets = "",
     [switch]$Build,
     [switch]$NoBuild,
@@ -14,7 +15,10 @@ param(
     [int]$SampleChunks = 16,
     [int]$SampleSeed = 20260707,
     [int]$TimeoutSeconds = 0,
-    [string]$Resume = ""
+    [string]$Resume = "",
+    [string]$CodeRoot = "",
+    [ValidateSet("all", "failures", "metrics")]
+    [string]$ArtifactPolicy = "failures"
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,7 +44,21 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $arguments = @("-d", $distro, "-u", "root", "--", "python3", $runner, "--root", $linuxRepo, "--experiments", $Experiments)
+$arguments += @("--artifact-policy", $ArtifactPolicy)
+if ($CodeRoot) {
+    $codeRootForWsl = $CodeRoot -replace '\\', '/'
+    $linuxCodeRoot = (& wsl.exe -d $distro -- wslpath -a $codeRootForWsl).Trim()
+    if (-not $linuxCodeRoot) {
+        throw "Could not convert CodeRoot '$CodeRoot' for WSL distribution '$distro'."
+    }
+    & wsl.exe -d $distro -- test -d $linuxCodeRoot
+    if ($LASTEXITCODE -ne 0) {
+        throw "WSL cannot access CodeRoot at '$linuxCodeRoot'. Copy the code locally or use a path visible under WSL."
+    }
+    $arguments += @("--code-root", $linuxCodeRoot)
+}
 if ($Methods) { $arguments += @("--methods", $Methods) }
+if ($QueryMethods) { $arguments += @("--query-methods", $QueryMethods) }
 if ($Datasets) { $arguments += @("--datasets", $Datasets) }
 if ($Build) { $arguments += "--build" }
 if ($NoBuild) { $arguments += "--no-build" }

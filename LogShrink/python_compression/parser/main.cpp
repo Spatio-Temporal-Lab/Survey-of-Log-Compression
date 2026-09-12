@@ -508,11 +508,11 @@ int loadData(string input, string output_path, bool is_template, LengthSearch *t
 		{ // no match
 			int now_id = 0;
 			LINEID[line_id] = now_id;
-			for (int i = 0; i < length; i++)
-			{
-				fprintf(mf, "%s", linebuf[i].c_str());
-			}
-			fprintf(mf, "\n");
+			// Preserve the complete final record.  The normal no-match path
+			// stores totalBuf (header + content), but this EOF-only branch used
+			// to serialize linebuf, which contains content tokens only.  That
+			// dropped the header of the last record in every input block.
+			failProcess(mf, totalBuf.c_str());
 			mf_num++;
 			template_counter[now_id]++;
 		}

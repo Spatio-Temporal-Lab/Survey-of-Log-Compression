@@ -54,12 +54,24 @@ namespace XORC
         }
     }
 
+    static void ensureCapacity(boost::dynamic_bitset<> &output_data, size_t required_size)
+    {
+        if (required_size <= output_data.size())
+        {
+            return;
+        }
+        const size_t doubled_size = output_data.empty() ? 64 : output_data.size() * 2;
+        output_data.resize(std::max(required_size, doubled_size));
+    }
+
     Stream_Compress::Stream_Compress() {}
     Stream_Compress::~Stream_Compress() {}
 
     void Stream_Compress::stream_compress(const std::string &single_data, boost::dynamic_bitset<> &output_data, uint64_t &len_output_data)
     {
         const size_t len_single_data = single_data.size();
+        const size_t maximum_record_bits = 1 + ORIGINAL_LENGTH_COUNT + len_single_data * 9;
+        ensureCapacity(output_data, len_output_data + maximum_record_bits);
 
         if (this->window.find(len_single_data) != this->window.end())
         {
@@ -243,7 +255,7 @@ namespace XORC
         }
     }
 
-    void Stream_Compress::stream_decompress(const boost::dynamic_bitset<> &single_data, const bool isRLE, const int original_length_or_window_id, std::string &output_data, std::string &xor_result)
+    void Stream_Compress::stream_decompress(const boost::dynamic_bitset<> &single_data, const bool isRLE, const size_t original_length_or_window_id, std::string &output_data, std::string &xor_result)
     {
         xor_result.clear();
         if (isRLE)
@@ -295,8 +307,6 @@ namespace XORC
             simdReplaceNullCharacters(xor_result, pattern);
 
             output_data += xor_result;
-            output_data += "\n";
-            // output_data += "\r\n";
 
             if (this->window[len_xor_result].size() < EACH_WINDOW_SIZE)
             {
@@ -313,8 +323,6 @@ namespace XORC
 
             std::string tem = bitsetToString(single_data);
             output_data += tem;
-            output_data += "\n";
-            // output_data += "\r\n";
 
             if (original_length_or_window_id < MAX_LEN)
             {
